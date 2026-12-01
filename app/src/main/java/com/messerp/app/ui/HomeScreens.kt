@@ -503,7 +503,19 @@ fun ProfileScreen(vm: AppViewModel) {
                 }
             }
         }
-        ControlRow("ভাষা (বাংলা / English)") { vm.comingSoon() }
+        Text(tr("ভাষা", "Language"), fontWeight = FontWeight.SemiBold)
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            ChoiceChip("বাংলা", vm.language == "bn") { vm.chooseLanguage("bn") }
+            ChoiceChip("English", vm.language == "en") { vm.chooseLanguage("en") }
+        }
+        Text(
+            tr(
+                "ভাষা বদলালে শুধু যেসব পাতা ইংরেজিতে প্রস্তুত (এখন: লগইন ও রেজিস্ট্রেশন) সেগুলো বদলাবে। বাকি পাতা পর্যায়ক্রমে যোগ হবে।",
+                "Switching language only changes the pages already translated (for now: login and registration). The rest are added over time."
+            ),
+            fontSize = 12.sp,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
         Text("থিম", fontWeight = FontWeight.SemiBold)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             ChoiceChip("ফোন অনুযায়ী", vm.themeMode == "SYSTEM") { vm.chooseTheme("SYSTEM") }

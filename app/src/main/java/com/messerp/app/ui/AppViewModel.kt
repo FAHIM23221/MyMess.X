@@ -147,6 +147,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     private val settingsPrefs = app.getSharedPreferences("settings", android.content.Context.MODE_PRIVATE)
     var themeMode by mutableStateOf(settingsPrefs.getString("theme_mode", "SYSTEM") ?: "SYSTEM")
         private set
+    var language by mutableStateOf(settingsPrefs.getString("language", "bn") ?: "bn")
+        private set
     var scheduledNotices by mutableStateOf<List<ScheduledNotice>>(emptyList())
         private set
     var notificationPrefs by mutableStateOf<NotificationPrefs?>(null)
@@ -371,6 +373,16 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         if (mode != "SYSTEM" && mode != "LIGHT" && mode != "DARK") return
         themeMode = mode
         settingsPrefs.edit().putString("theme_mode", mode).apply()
+    }
+
+    /**
+     * Only screens converted to the tr() helper actually change language; the rest of the app
+     * keeps showing Bengali either way, so choosing English here never breaks or blanks a screen.
+     */
+    fun chooseLanguage(lang: String) {
+        if (lang != "bn" && lang != "en") return
+        language = lang
+        settingsPrefs.edit().putString("language", lang).apply()
     }
 
     fun comingSoon() {

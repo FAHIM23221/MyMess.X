@@ -116,7 +116,7 @@ fun SplashScreen(vm: AppViewModel) {
         } else {
             MessageText(vm)
             Spacer(Modifier.height(12.dp))
-            Button(onClick = { vm.restore() }, shape = RoundedCornerShape(12.dp)) { Text("আবার চেষ্টা করুন") }
+            Button(onClick = { vm.restore() }, shape = RoundedCornerShape(12.dp)) { Text(tr("আবার চেষ্টা করুন", "Try again")) }
         }
     }
 }
@@ -131,39 +131,39 @@ fun LoginScreen(vm: AppViewModel, adminMode: Boolean) {
         Spacer(Modifier.height(24.dp))
         LogoMark()
         Text(
-            if (adminMode) "অ্যাডমিন লগইন" else "স্মার্ট ট্রান্সপারেন্ট\nমেস",
+            if (adminMode) tr("অ্যাডমিন লগইন", "Admin login") else tr("স্মার্ট ট্রান্সপারেন্ট\nমেস", "Smart Transparent\nMess"),
             fontSize = 26.sp,
             fontWeight = FontWeight.Bold,
             lineHeight = 32.sp
         )
         Text(
-            if (adminMode) "সার্ভার আপনার রোল যাচাই করবে।" else "স্বচ্ছ হিসাব, সবার জন্য",
+            if (adminMode) tr("সার্ভার আপনার রোল যাচাই করবে।", "The server will verify your role.") else tr("স্বচ্ছ হিসাব, সবার জন্য", "Transparent accounts, for everyone"),
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
         if (!vm.configured) {
-            Text("ব্যাকএন্ড কনফিগার করা নেই (SUPABASE_URL ও SUPABASE_ANON_KEY প্রয়োজন)।", color = MaterialTheme.colorScheme.error)
+            Text(tr("ব্যাকএন্ড কনফিগার করা নেই (SUPABASE_URL ও SUPABASE_ANON_KEY প্রয়োজন)।", "The backend isn't configured (SUPABASE_URL and SUPABASE_ANON_KEY are required)."), color = MaterialTheme.colorScheme.error)
         }
         Spacer(Modifier.height(8.dp))
-        Field("ফোন নম্বর", phone, { phone = it }, KeyboardType.Phone, hint = "01XXXXXXXXX")
-        Field("পাসওয়ার্ড", password, { password = it }, password = true, hint = "••••••••")
+        Field(tr("ফোন নম্বর", "Phone number"), phone, { phone = it }, KeyboardType.Phone, hint = "01XXXXXXXXX")
+        Field(tr("পাসওয়ার্ড", "Password"), password, { password = it }, password = true, hint = "••••••••")
         MessageText(vm)
         PrimaryButton(
-            text = if (vm.busy) "অপেক্ষা করুন..." else if (adminMode) "অ্যাডমিন হিসেবে প্রবেশ" else "লগইন",
+            text = if (vm.busy) tr("অপেক্ষা করুন...", "Please wait...") else if (adminMode) tr("অ্যাডমিন হিসেবে প্রবেশ", "Sign in as admin") else tr("লগইন", "Log in"),
             enabled = !vm.busy,
             onClick = { vm.login(phone, password, adminMode) }
         )
         if (adminMode) {
-            SecondaryButton("সাধারণ লগইনে ফিরুন") { vm.go(Screen.Login) }
+            SecondaryButton(tr("সাধারণ লগইনে ফিরুন", "Back to regular login")) { vm.go(Screen.Login) }
         } else {
             Text(
-                "পাসওয়ার্ড ভুলে গেলে অ্যাডমিনকে বলুন, তিনি সাহায্য করবেন।",
+                tr("পাসওয়ার্ড ভুলে গেলে অ্যাডমিনকে বলুন, তিনি সাহায্য করবেন।", "If you forget your password, tell an admin — they can help."),
                 fontSize = 13.sp,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.fillMaxWidth()
             )
-            SecondaryButton("ইনভাইট কোড দিয়ে যোগ দিন") { vm.go(Screen.Register) }
+            SecondaryButton(tr("ইনভাইট কোড দিয়ে যোগ দিন", "Join with an invite code")) { vm.go(Screen.Register) }
             Text(
-                "অ্যাপ সংস্করণ ${BuildConfig.VERSION_NAME}",
+                tr("অ্যাপ সংস্করণ ${BuildConfig.VERSION_NAME}", "App version ${BuildConfig.VERSION_NAME}"),
                 fontSize = 12.sp,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier
@@ -197,28 +197,31 @@ fun RegisterScreen(vm: AppViewModel) {
 
     AuthColumn {
         LogoMark(48.dp)
-        Text("নতুন অ্যাকাউন্ট", fontSize = 24.sp, fontWeight = FontWeight.Bold)
-        Text("অ্যাডমিনের দেওয়া ইনভাইট কোড লাগবে।", color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Field("পুরো নাম", name, { name = it })
-        Field("ফোন নম্বর", phone, { phone = it }, KeyboardType.Phone, hint = "01XXXXXXXXX")
-        Field("রুম নম্বর", room, { room = it })
-        Field("সিট নম্বর", seat, { seat = it })
-        Text("অভিভাবকের তথ্য", fontSize = 16.sp, fontWeight = FontWeight.Bold)
+        Text(tr("নতুন অ্যাকাউন্ট", "New account"), fontSize = 24.sp, fontWeight = FontWeight.Bold)
+        Text(tr("অ্যাডমিনের দেওয়া ইনভাইট কোড লাগবে।", "You'll need an invite code from an admin."), color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Field(tr("পুরো নাম", "Full name"), name, { name = it })
+        Field(tr("ফোন নম্বর", "Phone number"), phone, { phone = it }, KeyboardType.Phone, hint = "01XXXXXXXXX")
+        Field(tr("রুম নম্বর", "Room number"), room, { room = it })
+        Field(tr("সিট নম্বর", "Seat number"), seat, { seat = it })
+        Text(tr("অভিভাবকের তথ্য", "Guardian details"), fontSize = 16.sp, fontWeight = FontWeight.Bold)
         Text(
-            "বাবা বা মা, কমপক্ষে একজনের নাম ও ফোন নম্বর দিতে হবে। চাইলে দুজনেরই দিতে পারেন। দিতে না চাইলে মূল অ্যাডমিনের সঙ্গে যোগাযোগ করুন, তিনি বিশেষ কোড দেবেন।",
+            tr(
+                "বাবা বা মা, কমপক্ষে একজনের নাম ও ফোন নম্বর দিতে হবে। চাইলে দুজনেরই দিতে পারেন। দিতে না চাইলে মূল অ্যাডমিনের সঙ্গে যোগাযোগ করুন, তিনি বিশেষ কোড দেবেন।",
+                "You must give the name and phone number of at least one parent. You may give both. If you'd rather not, contact the main admin — they can give you a special code."
+            ),
             fontSize = 13.sp,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
-        Field("বাবার নাম", fatherName, { fatherName = it })
-        Field("বাবার ফোন নম্বর", fatherPhone, { fatherPhone = it }, KeyboardType.Phone, hint = "01XXXXXXXXX")
-        Field("মায়ের নাম", motherName, { motherName = it })
-        Field("মায়ের ফোন নম্বর", motherPhone, { motherPhone = it }, KeyboardType.Phone, hint = "01XXXXXXXXX")
-        Field("পাসওয়ার্ড (কমপক্ষে ৮ অক্ষর)", password, { password = it }, password = true)
-        Field("পাসওয়ার্ড আবার দিন", confirm, { confirm = it }, password = true)
-        Field("ইনভাইট কোড", invite, { invite = it })
+        Field(tr("বাবার নাম", "Father's name"), fatherName, { fatherName = it })
+        Field(tr("বাবার ফোন নম্বর", "Father's phone number"), fatherPhone, { fatherPhone = it }, KeyboardType.Phone, hint = "01XXXXXXXXX")
+        Field(tr("মায়ের নাম", "Mother's name"), motherName, { motherName = it })
+        Field(tr("মায়ের ফোন নম্বর", "Mother's phone number"), motherPhone, { motherPhone = it }, KeyboardType.Phone, hint = "01XXXXXXXXX")
+        Field(tr("পাসওয়ার্ড (কমপক্ষে ৮ অক্ষর)", "Password (at least 8 characters)"), password, { password = it }, password = true)
+        Field(tr("পাসওয়ার্ড আবার দিন", "Re-enter password"), confirm, { confirm = it }, password = true)
+        Field(tr("ইনভাইট কোড", "Invite code"), invite, { invite = it })
         MessageText(vm)
         PrimaryButton(
-            text = if (vm.busy) "অপেক্ষা করুন..." else "রেজিস্ট্রেশন",
+            text = if (vm.busy) tr("অপেক্ষা করুন...", "Please wait...") else tr("রেজিস্ট্রেশন", "Register"),
             enabled = !vm.busy,
             onClick = {
                 vm.register(
@@ -227,6 +230,6 @@ fun RegisterScreen(vm: AppViewModel) {
                 )
             }
         )
-        SecondaryButton("লগইনে ফিরুন") { vm.go(Screen.Login) }
+        SecondaryButton(tr("লগইনে ফিরুন", "Back to login")) { vm.go(Screen.Login) }
     }
 }

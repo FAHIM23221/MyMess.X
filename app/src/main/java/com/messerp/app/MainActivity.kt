@@ -8,6 +8,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.core.content.ContextCompat
 import androidx.compose.foundation.layout.fillMaxSize
@@ -37,6 +38,7 @@ import com.messerp.app.ui.ExpensesScreen
 import com.messerp.app.ui.FeedbackScreen
 import com.messerp.app.ui.FinanceScreen
 import com.messerp.app.ui.HomeScreen
+import com.messerp.app.ui.LocalLanguage
 import com.messerp.app.ui.LoginScreen
 import com.messerp.app.ui.LeaderboardScreen
 import com.messerp.app.ui.ManagersScreen
@@ -64,6 +66,7 @@ class MainActivity : ComponentActivity() {
                 }
             }
             MessTheme(vm.themeMode) {
+            CompositionLocalProvider(LocalLanguage provides vm.language) {
                 Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
                     val publicScreens = setOf(Screen.Splash, Screen.Login, Screen.AdminLogin, Screen.Register)
                     if (vm.needsPasswordChange && vm.screen !in publicScreens) {
@@ -178,6 +181,7 @@ class MainActivity : ComponentActivity() {
                         }
                     }
                 }
+            }
             }
         }
     }
