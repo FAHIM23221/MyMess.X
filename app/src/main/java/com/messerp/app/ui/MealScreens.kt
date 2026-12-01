@@ -32,23 +32,25 @@ import com.messerp.app.data.Dates
 import com.messerp.app.data.Money
 import com.messerp.app.data.Role
 
+@Composable
 private fun slotLabel(slot: String) = when (slot) {
-    "breakfast" -> "সকাল"
-    "lunch" -> "দুপুর"
-    else -> "রাত"
+    "breakfast" -> tr("সকাল", "Breakfast")
+    "lunch" -> tr("দুপুর", "Lunch")
+    else -> tr("রাত", "Dinner")
 }
 
+@Composable
 private fun categoryLabel(c: String) = when (c) {
-    "MARKET" -> "বাজার"
-    "RICE" -> "চাল"
-    "GAS" -> "গ্যাস"
-    "ELECTRICITY" -> "বিদ্যুৎ"
-    "CHEF" -> "রাঁধুনি"
-    "WIFI" -> "ওয়াই-ফাই"
-    "WATER" -> "পানি"
-    "REPAIR" -> "মেরামত"
-    "CLEANING" -> "পরিষ্কার"
-    else -> "অন্যান্য"
+    "MARKET" -> tr("বাজার", "Market")
+    "RICE" -> tr("চাল", "Rice")
+    "GAS" -> tr("গ্যাস", "Gas")
+    "ELECTRICITY" -> tr("বিদ্যুৎ", "Electricity")
+    "CHEF" -> tr("রাঁধুনি", "Chef")
+    "WIFI" -> tr("ওয়াই-ফাই", "Wi-Fi")
+    "WATER" -> tr("পানি", "Water")
+    "REPAIR" -> tr("মেরামত", "Repair")
+    "CLEANING" -> tr("পরিষ্কার", "Cleaning")
+    else -> tr("অন্যান্য", "Other")
 }
 
 private val CATEGORIES = listOf("MARKET", "RICE", "GAS", "WIFI", "WATER", "REPAIR", "CLEANING", "OTHER")
@@ -60,10 +62,10 @@ fun ReasonDialog(title: String, onConfirm: (String) -> Unit, onDismiss: () -> Un
         onDismissRequest = onDismiss,
         title = { Text(title) },
         text = {
-            OutlinedTextField(value = reason, onValueChange = { reason = it }, label = { Text("কারণ (কমপক্ষে ৩ অক্ষর)") })
+            OutlinedTextField(value = reason, onValueChange = { reason = it }, label = { Text(tr("কারণ (কমপক্ষে ৩ অক্ষর)", "Reason (at least 3 characters)")) })
         },
-        confirmButton = { TextButton(onClick = { onConfirm(reason) }) { Text("নিশ্চিত করুন") } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("বাতিল") } }
+        confirmButton = { TextButton(onClick = { onConfirm(reason) }) { Text(tr("নিশ্চিত করুন", "Confirm")) } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(tr("বাতিল", "Cancel")) } }
     )
 }
 
@@ -130,10 +132,10 @@ fun MealScreen(vm: AppViewModel) {
 
     LaunchedEffect(Unit) { vm.loadMeal() }
 
-    AppScaffold(vm, 1, "মিল ও রেট", "এ মাসের হিসাব") {
+    AppScaffold(vm, 1, tr("মিল ও রেট", "Meals & rate"), tr("এ মাসের হিসাব", "This month's figures")) {
         MessageText(vm)
         AppCard {
-            Text("প্রতি মিলের রেট", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(tr("প্রতি মিলের রেট", "Rate per meal"), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Text(
                 Money.formatRate(summary?.rateMinor),
                 fontSize = 28.sp,
@@ -141,9 +143,13 @@ fun MealScreen(vm: AppViewModel) {
                 color = MaterialTheme.colorScheme.primary
             )
             if (summary != null) {
-                Text("মোট বাজার খরচ ${Money.format(summary.totalExpenseMinor)} ÷ মোট মিল ${Money.bn(summary.totalMeals)}", fontSize = 13.sp)
                 Text(
-                    "${Dates.bnDate(summary.monthStart)} থেকে ${Dates.bnDate(summary.through)} পর্যন্ত",
+                    tr("মোট বাজার খরচ ", "Total market expense ") + Money.format(summary.totalExpenseMinor) +
+                        tr(" ÷ মোট মিল ", " ÷ total meals ") + Money.bn(summary.totalMeals),
+                    fontSize = 13.sp
+                )
+                Text(
+                    tr("${Dates.bnDate(summary.monthStart)} থেকে ${Dates.bnDate(summary.through)} পর্যন্ত", "${Dates.bnDate(summary.monthStart)} to ${Dates.bnDate(summary.through)}"),
                     fontSize = 12.sp,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -154,78 +160,84 @@ fun MealScreen(vm: AppViewModel) {
             val mine = summary?.members?.firstOrNull { it.id == p.id }
             if (mine != null) {
                 AppCard {
-                    Text("আমার হিসাব (এ মাস)", fontWeight = FontWeight.Bold)
-                    KeyValue("মোট মিল (গেস্টসহ)", Money.bn(mine.meals))
-                    KeyValue("গেস্ট মিল", Money.bn(mine.guestMeals))
-                    KeyValue("মিলের খরচ", Money.format(mine.costMinor))
+                    Text(tr("আমার হিসাব (এ মাস)", "My figures (this month)"), fontWeight = FontWeight.Bold)
+                    KeyValue(tr("মোট মিল (গেস্টসহ)", "Total meals (incl. guests)"), Money.bn(mine.meals))
+                    KeyValue(tr("গেস্ট মিল", "Guest meals"), Money.bn(mine.guestMeals))
+                    KeyValue(tr("মিলের খরচ", "Meal cost"), Money.format(mine.costMinor))
                 }
             }
         }
         if ((isAdmin || vm.isMealMgr) && summary != null) {
-            SectionTitle("সদস্যদের মিল ও খরচ")
+            SectionTitle(tr("সদস্যদের মিল ও খরচ", "Members' meals & cost"))
             summary.members.forEach { m ->
                 AppCard {
                     Text("${m.name} (${m.code})", fontWeight = FontWeight.Bold)
-                    KeyValue("মিল (গেস্ট ${Money.bn(m.guestMeals)})", Money.bn(m.meals))
-                    KeyValue("খরচ", Money.format(m.costMinor))
+                    KeyValue(tr("মিল (গেস্ট ${Money.bn(m.guestMeals)})", "Meals (guests ${Money.bn(m.guestMeals)})"), Money.bn(m.meals))
+                    KeyValue(tr("খরচ", "Cost"), Money.format(m.costMinor))
                 }
             }
         }
 
         if (!isAdmin) {
-        SectionTitle("আজকের মিল")
+        SectionTitle(tr("আজকের মিল", "Today's meals"))
         if (status != null) {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                StatusChip("সকাল: ${if (status.breakfast) "চালু" else "বন্ধ"}", status.breakfast)
-                StatusChip("দুপুর: ${if (status.lunch) "চালু" else "বন্ধ"}", status.lunch)
-                StatusChip("রাত: ${if (status.dinner) "চালু" else "বন্ধ"}", status.dinner)
+                StatusChip(tr("সকাল: ", "Breakfast: ") + (if (status.breakfast) tr("চালু", "On") else tr("বন্ধ", "Off")), status.breakfast)
+                StatusChip(tr("দুপুর: ", "Lunch: ") + (if (status.lunch) tr("চালু", "On") else tr("বন্ধ", "Off")), status.lunch)
+                StatusChip(tr("রাত: ", "Dinner: ") + (if (status.dinner) tr("চালু", "On") else tr("বন্ধ", "Off")), status.dinner)
             }
         }
         if (status != null && status.suspended) {
             Text(
-                "বকেয়ার কারণে আপনার মিল স্থগিত আছে। বকেয়া কমলে বা অ্যাডমিন ছাড় দিলে চালু হবে।",
+                tr(
+                    "বকেয়ার কারণে আপনার মিল স্থগিত আছে। বকেয়া কমলে বা অ্যাডমিন ছাড় দিলে চালু হবে।",
+                    "Your meals are suspended due to unpaid dues. They'll resume once the due is cleared or an admin grants an exception."
+                ),
                 color = MaterialTheme.colorScheme.error,
                 fontWeight = FontWeight.SemiBold
             )
         }
         Text(
-            "ডিফল্টে সব বেলা চালু থাকে। বন্ধ করলে ওই বেলা মিলের সংখ্যা থেকে বাদ যায় এবং শেষ তারিখের পর নিজে চালু হয়।",
+            tr(
+                "ডিফল্টে সব বেলা চালু থাকে। বন্ধ করলে ওই বেলা মিলের সংখ্যা থেকে বাদ যায় এবং শেষ তারিখের পর নিজে চালু হয়।",
+                "By default every meal is on. Turning one off removes it from your meal count, and it switches back on by itself after the end date."
+            ),
             fontSize = 12.sp,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
 
-        SectionTitle("আমার বন্ধের তালিকা")
+        SectionTitle(tr("আমার বন্ধের তালিকা", "My off periods"))
         if (status == null || status.periods.isEmpty()) {
-            Text("কোনো বন্ধ নেই।", color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(tr("কোনো বন্ধ নেই।", "No meals are turned off."), color = MaterialTheme.colorScheme.onSurfaceVariant)
         } else {
             status.periods.forEach { o ->
                 AppCard {
-                    Text("${Dates.bnDate(o.from)} থেকে ${Dates.bnDate(o.to)}", fontWeight = FontWeight.Bold)
+                    Text(tr("${Dates.bnDate(o.from)} থেকে ${Dates.bnDate(o.to)}", "${Dates.bnDate(o.from)} to ${Dates.bnDate(o.to)}"), fontWeight = FontWeight.Bold)
                     val slots = listOfNotNull(
-                        if (o.breakfast) "সকাল" else null,
-                        if (o.lunch) "দুপুর" else null,
-                        if (o.dinner) "রাত" else null
+                        if (o.breakfast) tr("সকাল", "Breakfast") else null,
+                        if (o.lunch) tr("দুপুর", "Lunch") else null,
+                        if (o.dinner) tr("রাত", "Dinner") else null
                     ).joinToString(", ")
-                    Text("বন্ধ: $slots", fontSize = 13.sp)
-                    if (!o.reason.isNullOrBlank()) Text("কারণ: ${o.reason}", fontSize = 12.sp)
+                    Text(tr("বন্ধ: ", "Off: ") + slots, fontSize = 13.sp)
+                    if (!o.reason.isNullOrBlank()) Text(tr("কারণ: ", "Reason: ") + o.reason, fontSize = 12.sp)
                     OutlinedButton(onClick = { vm.cancelOff(o.id) }, enabled = !vm.busy) {
-                        Text(if (o.from > today) "বাতিল করুন" else "আজ থেকে চালু করুন")
+                        Text(if (o.from > today) tr("বাতিল করুন", "Cancel") else tr("আজ থেকে চালু করুন", "Turn on from today"))
                     }
                 }
             }
         }
 
-        SectionTitle("মিল বন্ধ করুন")
+        SectionTitle(tr("মিল বন্ধ করুন", "Turn off a meal"))
         AppCard {
-            DateField("শুরুর তারিখ", from) { from = it }
-            DateField("শেষ তারিখ (এই দিন পর্যন্ত বন্ধ)", to) { to = it }
+            DateField(tr("শুরুর তারিখ", "Start date"), from) { from = it }
+            DateField(tr("শেষ তারিখ (এই দিন পর্যন্ত বন্ধ)", "End date (off through this day)"), to) { to = it }
             Row(verticalAlignment = Alignment.CenterVertically) {
-                SlotCheck("সকাল", b) { b = it }
-                SlotCheck("দুপুর", l) { l = it }
-                SlotCheck("রাত", d) { d = it }
+                SlotCheck(tr("সকাল", "Breakfast"), b) { b = it }
+                SlotCheck(tr("দুপুর", "Lunch"), l) { l = it }
+                SlotCheck(tr("রাত", "Dinner"), d) { d = it }
             }
-            Field("কারণ (ঐচ্ছিক)", reason, { reason = it })
-            PrimaryButton("মিল বন্ধের অনুরোধ", !vm.busy) { vm.createOff(from, to, b, l, d, reason) }
+            Field(tr("কারণ (ঐচ্ছিক)", "Reason (optional)"), reason, { reason = it })
+            PrimaryButton(tr("মিল বন্ধের অনুরোধ", "Request meal off"), !vm.busy) { vm.createOff(from, to, b, l, d, reason) }
         }
         }
     }
@@ -249,36 +261,39 @@ fun ExpensesScreen(vm: AppViewModel) {
 
     LaunchedEffect(Unit) { vm.loadExpenses() }
 
-    AppScaffold(vm, 1, "বাজার খরচ ও গেস্ট মিল", "অ্যাডমিন") {
+    AppScaffold(vm, 1, tr("বাজার খরচ ও গেস্ট মিল", "Market expense & guest meals"), tr("অ্যাডমিন", "Admin")) {
         MessageText(vm)
         vm.summary?.let {
-            StatCard("এ মাসের বাজার খরচ (মিল রেটে ধরা)", Money.format(it.totalExpenseMinor), Modifier.fillMaxWidth())
+            StatCard(tr("এ মাসের বাজার খরচ (মিল রেটে ধরা)", "This month's market expense (used for the meal rate)"), Money.format(it.totalExpenseMinor), Modifier.fillMaxWidth())
         }
 
-        SectionTitle("খরচ যোগ করুন")
+        SectionTitle(tr("খরচ যোগ করুন", "Add an expense"))
         AppCard {
-            Text("বিভাগ", fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+            Text(tr("বিভাগ", "Category"), fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
             CATEGORIES.chunked(3).forEach { row ->
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(vertical = 2.dp)) {
                     row.forEach { c -> ChoiceChip(categoryLabel(c), category == c) { category = c } }
                 }
             }
             if (category != "MARKET") {
-                Text("মিল রেটে শুধু 'বাজার' বিভাগের খরচ ধরা হয়।", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(tr("মিল রেটে শুধু 'বাজার' বিভাগের খরচ ধরা হয়।", "Only 'Market' expenses count toward the meal rate."), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            Field("পরিমাণ (টাকা)", amount, { amount = it }, KeyboardType.Decimal, hint = "0.00")
-            DateField("তারিখ", date) { date = it }
-            Field("বিবরণ", desc, { desc = it })
-            PrimaryButton("খরচ সংরক্ষণ", !vm.busy) { vm.addExpense(date, category, amount, desc) }
+            Field(tr("পরিমাণ (টাকা)", "Amount (taka)"), amount, { amount = it }, KeyboardType.Decimal, hint = "0.00")
+            DateField(tr("তারিখ", "Date"), date) { date = it }
+            Field(tr("বিবরণ", "Description"), desc, { desc = it })
+            PrimaryButton(tr("খরচ সংরক্ষণ", "Save expense"), !vm.busy) { vm.addExpense(date, category, amount, desc) }
             Text(
-                "সংরক্ষণের পর সম্পাদনা নেই। ভুল হলে বাতিল করে নতুন এন্ট্রি দিন, বাতিলের কারণ রেকর্ডে থাকবে।",
+                tr(
+                    "সংরক্ষণের পর সম্পাদনা নেই। ভুল হলে বাতিল করে নতুন এন্ট্রি দিন, বাতিলের কারণ রেকর্ডে থাকবে।",
+                    "Once saved, an entry can't be edited. If it's wrong, void it and add a new one — the void reason stays on record."
+                ),
                 fontSize = 12.sp,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
 
-        SectionTitle("এ মাসের খরচের তালিকা")
-        if (vm.expenses.isEmpty()) Text("এখনো কোনো খরচ নেই।", color = MaterialTheme.colorScheme.onSurfaceVariant)
+        SectionTitle(tr("এ মাসের খরচের তালিকা", "This month's expenses"))
+        if (vm.expenses.isEmpty()) Text(tr("এখনো কোনো খরচ নেই।", "No expenses yet."), color = MaterialTheme.colorScheme.onSurfaceVariant)
         vm.expenses.filter { it.category != "ELECTRICITY" && it.category != "CHEF" }.forEach { e ->
             AppCard {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -287,51 +302,51 @@ fun ExpensesScreen(vm: AppViewModel) {
                 }
                 Text(e.description, fontWeight = FontWeight.SemiBold)
                 Text(
-                    if (e.voided) "বাতিল: ${Money.format(e.amountMinor)}" else Money.format(e.amountMinor),
+                    if (e.voided) tr("বাতিল: ", "Voided: ") + Money.format(e.amountMinor) else Money.format(e.amountMinor),
                     fontWeight = FontWeight.Bold,
                     color = if (e.voided) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface
                 )
                 if (e.voided) {
-                    Text("কারণ: ${e.voidReason ?: "—"}", fontSize = 12.sp)
+                    Text(tr("কারণ: ", "Reason: ") + (e.voidReason ?: "—"), fontSize = 12.sp)
                 } else {
-                    OutlinedButton(onClick = { voidExpenseId = e.id }, enabled = !vm.busy) { Text("বাতিল করুন") }
+                    OutlinedButton(onClick = { voidExpenseId = e.id }, enabled = !vm.busy) { Text(tr("বাতিল করুন", "Void")) }
                 }
             }
         }
 
-        SectionTitle("গেস্ট মিল যোগ")
+        SectionTitle(tr("গেস্ট মিল যোগ", "Add a guest meal"))
         AppCard {
-            Text("কার গেস্ট", fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+            Text(tr("কার গেস্ট", "Whose guest"), fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
             (vm.summary?.members ?: emptyList()).chunked(2).forEach { row ->
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(vertical = 2.dp)) {
                     row.forEach { m -> ChoiceChip(m.name, guestMember == m.id) { guestMember = m.id } }
                 }
             }
-            Text("বেলা", fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+            Text(tr("বেলা", "Meal"), fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 listOf("breakfast", "lunch", "dinner").forEach { s -> ChoiceChip(slotLabel(s), guestSlot == s) { guestSlot = s } }
             }
-            Field("গেস্ট সংখ্যা", guestCount, { guestCount = it }, KeyboardType.Number)
-            DateField("তারিখ", guestDate) { guestDate = it }
-            PrimaryButton("গেস্ট মিল সংরক্ষণ", !vm.busy) { vm.addGuest(guestMember, guestDate, guestSlot, guestCount) }
+            Field(tr("গেস্ট সংখ্যা", "Guest count"), guestCount, { guestCount = it }, KeyboardType.Number)
+            DateField(tr("তারিখ", "Date"), guestDate) { guestDate = it }
+            PrimaryButton(tr("গেস্ট মিল সংরক্ষণ", "Save guest meal"), !vm.busy) { vm.addGuest(guestMember, guestDate, guestSlot, guestCount) }
         }
 
-        SectionTitle("এ মাসের গেস্ট মিল")
-        if (vm.guestMeals.isEmpty()) Text("এখনো কোনো গেস্ট মিল নেই।", color = MaterialTheme.colorScheme.onSurfaceVariant)
+        SectionTitle(tr("এ মাসের গেস্ট মিল", "This month's guest meals"))
+        if (vm.guestMeals.isEmpty()) Text(tr("এখনো কোনো গেস্ট মিল নেই।", "No guest meals yet."), color = MaterialTheme.colorScheme.onSurfaceVariant)
         vm.guestMeals.forEach { g ->
-            val host = vm.summary?.members?.firstOrNull { it.id == g.memberId }?.name ?: "সদস্য"
+            val host = vm.summary?.members?.firstOrNull { it.id == g.memberId }?.name ?: tr("সদস্য", "Member")
             AppCard {
-                Text("$host: ${Money.bn(g.count.toLong())} জন, ${slotLabel(g.slot)}", fontWeight = FontWeight.SemiBold)
+                Text(tr("$host: ${Money.bn(g.count.toLong())} জন, ", "$host: ${g.count} guest(s), ") + slotLabel(g.slot), fontWeight = FontWeight.SemiBold)
                 Text(Dates.bnDate(g.date), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                OutlinedButton(onClick = { voidGuestId = g.id }, enabled = !vm.busy) { Text("বাতিল করুন") }
+                OutlinedButton(onClick = { voidGuestId = g.id }, enabled = !vm.busy) { Text(tr("বাতিল করুন", "Void")) }
             }
         }
     }
 
     voidExpenseId?.let { id ->
-        ReasonDialog("খরচ বাতিল", { reason -> vm.voidExpense(id, reason); voidExpenseId = null }, { voidExpenseId = null })
+        ReasonDialog(tr("খরচ বাতিল", "Void expense"), { reason -> vm.voidExpense(id, reason); voidExpenseId = null }, { voidExpenseId = null })
     }
     voidGuestId?.let { id ->
-        ReasonDialog("গেস্ট মিল বাতিল", { reason -> vm.voidGuest(id, reason); voidGuestId = null }, { voidGuestId = null })
+        ReasonDialog(tr("গেস্ট মিল বাতিল", "Void guest meal"), { reason -> vm.voidGuest(id, reason); voidGuestId = null }, { voidGuestId = null })
     }
 }
