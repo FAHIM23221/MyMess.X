@@ -24,6 +24,7 @@ class LedgerRepository(private val auth: AuthRepository) {
             msg.contains("reason_required") -> "কারণ লিখুন (কমপক্ষে ৩ অক্ষর)।"
             msg.contains("duplicate_request") -> "এই এন্ট্রি আগেই জমা হয়েছে।"
             msg.contains("too_soon") -> "১২ ঘণ্টার মধ্যে একবারই স্মরণ পাঠানো যায়।"
+            msg.contains("month_closed") -> "এই মাসের হিসাব বন্ধ (তালাবদ্ধ)। মূল অ্যাডমিন কারণ দিয়ে খুললে তবেই বদলানো যাবে।"
             msg.contains("not_found") -> "রেকর্ড পাওয়া যায়নি বা আগেই বাতিল হয়েছে।"
             else -> "কাজটি সম্পন্ন হয়নি।"
         }

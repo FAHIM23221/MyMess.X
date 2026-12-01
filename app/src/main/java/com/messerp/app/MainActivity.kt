@@ -37,6 +37,7 @@ import com.messerp.app.ui.FinanceScreen
 import com.messerp.app.ui.HomeScreen
 import com.messerp.app.ui.LoginScreen
 import com.messerp.app.ui.ManagersScreen
+import com.messerp.app.ui.MonthCloseScreen
 import com.messerp.app.ui.MealScreen
 import com.messerp.app.ui.MessTheme
 import com.messerp.app.ui.ProfileScreen
@@ -87,6 +88,10 @@ class MainActivity : ComponentActivity() {
                         Screen.TransparencyPage -> {
                             BackHandler { vm.go(Screen.Home) }
                             TransparencyScreen(vm)
+                        }
+                        Screen.MonthClosePage -> {
+                            BackHandler { vm.go(Screen.Home) }
+                            MonthCloseScreen(vm)
                         }
                         Screen.ReportPage -> {
                             BackHandler { vm.go(Screen.Home) }

@@ -99,6 +99,7 @@ fun TransparencyScreen(vm: AppViewModel) {
         MessageText(vm)
         TpBookSwitch(vm)
         TpMonthBar(vm)
+        ClosedBanner(vm, vm.tpMonth)
         if (t == null) {
             Text("লোড হচ্ছে...")
         } else {
@@ -196,6 +197,7 @@ fun CashBookScreen(vm: AppViewModel) {
         MessageText(vm)
         TpBookSwitch(vm)
         TpMonthBar(vm)
+        ClosedBanner(vm, vm.tpMonth)
         if (cb == null) {
             Text("লোড হচ্ছে...")
         } else {

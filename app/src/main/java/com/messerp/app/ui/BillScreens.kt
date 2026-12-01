@@ -151,6 +151,7 @@ fun BillsScreen(vm: AppViewModel) {
         MessageText(vm)
         BookSwitch(vm)
         MonthBar(vm)
+        ClosedBanner(vm, vm.ledgerMonth)
         val lg = vm.ledger
         if (lg == null) Text("লোড হচ্ছে...") else LedgerView(vm, lg, false, {}, {})
     }

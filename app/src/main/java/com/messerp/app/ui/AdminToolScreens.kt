@@ -73,6 +73,8 @@ fun auditLabel(a: String) = when (a) {
     "FEEDBACK_RESPOND" -> "পরামর্শ/অভিযোগের উত্তর"
     "FEEDBACK_HIDE" -> "পরামর্শ/অভিযোগ সরানো"
     "REPORT_EXPORT" -> "রিপোর্ট এক্সপোর্ট"
+    "MONTH_CLOSE" -> "মাস বন্ধ"
+    "MONTH_REOPEN" -> "বন্ধ মাস আবার খোলা"
     else -> a
 }
 

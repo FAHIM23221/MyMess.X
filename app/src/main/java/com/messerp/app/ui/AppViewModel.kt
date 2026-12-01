@@ -63,6 +63,9 @@ import com.messerp.app.data.MealSummary
 import com.messerp.app.data.MemberLedger
 import com.messerp.app.data.Fine
 import com.messerp.app.data.MemberRice
+import com.messerp.app.data.MonthCloseRepository
+import com.messerp.app.data.MonthLock
+import com.messerp.app.data.MonthRow
 import com.messerp.app.data.PaymentRow
 import com.messerp.app.data.ReportCsv
 import com.messerp.app.data.RiceFineRepository
@@ -111,6 +114,7 @@ sealed interface Screen {
     data object AuditPage : Screen
     data object FeedbackPage : Screen
     data object ReportPage : Screen
+    data object MonthClosePage : Screen
     data object ChangePasswordPage : Screen
 }
 
@@ -133,6 +137,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     private val riceRepo = RiceFineRepository(auth)
     private val chatRepo = ChatRepository(auth)
     private val toolsRepo = AdminToolsRepository(auth)
+    private val monthRepo = MonthCloseRepository(auth)
     private val feedbackRepo = FeedbackRepository(auth)
     private val feedbackStore = FeedbackStore(app)
     private val feedbackIdem = Idem()
@@ -231,6 +236,10 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     var myFines by mutableStateOf<List<Fine>>(emptyList())
         private set
     var conversations by mutableStateOf<List<Conversation>>(emptyList())
+        private set
+    var monthLocks by mutableStateOf<List<MonthLock>>(emptyList())
+        private set
+    var monthRows by mutableStateOf<List<MonthRow>>(emptyList())
         private set
     var reportMonth by mutableStateOf("")
         private set
@@ -370,6 +379,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         }
         try {
             rotation = dutyRepo.rotation()
+            monthLocks = monthRepo.locks()
             if (p.role == Role.MEMBER) myDuties = dutyRepo.myDuties()
         } catch (e: Exception) {
             // The manager and duty cards appear once the server answers.
@@ -915,6 +925,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                         myDuties = dutyRepo.myDuties()
                     }
                     rotation = dutyRepo.rotation()
+                    monthLocks = monthRepo.locks()
                     if (screen != Screen.ChatPage) {
                         conversations = chatRepo.conversations()
                         profile?.let { chatStore.saveConversations(it.id, conversations) }
@@ -953,6 +964,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         adminDuties = emptyList()
         conversations = emptyList()
         reportMonth = ""
+        monthLocks = emptyList()
+        monthRows = emptyList()
         myFeedback = emptyList()
         adminFeedback = emptyList()
         feedbackFilter = null
@@ -1727,6 +1740,39 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 if (saved) note("রিপোর্ট Downloads ফোল্ডারে সংরক্ষিত হয়েছে: $file")
                 else error("এই Android সংস্করণে সরাসরি সংরক্ষণ সম্ভব নয়। শেয়ার বাটন ব্যবহার করুন।")
             }
+        }
+    }
+
+    // ---------- Month close ----------
+    fun isMonthClosed(month: String): Boolean = monthLocks.any { it.month.take(7) == month.take(7) }
+
+    fun openMonthClose() {
+        monthRows = emptyList()
+        go(Screen.MonthClosePage)
+    }
+
+    fun loadMonthClose() {
+        launchSafe {
+            monthRows = monthRepo.overview()
+            monthLocks = monthRepo.locks()
+        }
+    }
+
+    fun closeMonth(month: String, noteText: String) {
+        launchSafe {
+            monthRepo.close(month, noteText)
+            monthRows = monthRepo.overview()
+            monthLocks = monthRepo.locks()
+            note("মাসের হিসাব বন্ধ করা হয়েছে।")
+        }
+    }
+
+    fun reopenMonth(month: String, reason: String) {
+        launchSafe {
+            monthRepo.reopen(month, reason)
+            monthRows = monthRepo.overview()
+            monthLocks = monthRepo.locks()
+            note("মাস আবার খোলা হয়েছে। সংশোধনের পর আবার বন্ধ করুন।")
         }
     }
 }

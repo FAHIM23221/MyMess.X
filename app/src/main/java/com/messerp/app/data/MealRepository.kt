@@ -23,6 +23,7 @@ class MealRepository(private val auth: AuthRepository) {
             msg.contains("invalid_value") -> "মান সঠিক নয়।"
             msg.contains("duplicate_request") -> "এই এন্ট্রি আগেই জমা হয়েছে।"
             msg.contains("reason_required") -> "কারণ লিখুন (কমপক্ষে ৩ অক্ষর)।"
+            msg.contains("month_closed") -> "এই মাসের হিসাব বন্ধ (তালাবদ্ধ)। মূল অ্যাডমিন কারণ দিয়ে খুললে তবেই বদলানো যাবে।"
             msg.contains("not_found") -> "রেকর্ড পাওয়া যায়নি।"
             else -> "কাজটি সম্পন্ন হয়নি।"
         }

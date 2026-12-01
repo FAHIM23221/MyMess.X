@@ -330,7 +330,8 @@ fun AdminContent(vm: AppViewModel, me: Profile, isMain: Boolean) {
         ReadyRow("বকেয়ার সীমা ও মিল নীতি") { vm.openDue() }
         ReadyRow("ম্যানেজার রোটেশন") { vm.openRotation() }
         ReadyRow("অডিট লগ") { vm.openAudit() }
-        ControlRow("CSV রিপোর্ট", soon)
+        ReadyRow("মাস ক্লোজ ও তালা") { vm.openMonthClose() }
+        ReadyRow("রিপোর্ট ও CSV") { vm.openReports() }
         ControlRow("নিরাপত্তা সেটিংস", soon)
     } else {
         Surface(color = MaterialTheme.colorScheme.primaryContainer, shape = RoundedCornerShape(12.dp)) {
