@@ -436,6 +436,7 @@ fun ProfileScreen(vm: AppViewModel) {
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri: Uri? ->
         if (uri != null) vm.uploadAvatar(uri)
     }
+    LaunchedEffect(Unit) { vm.loadNotificationPrefs() }
     AppScaffold(vm, 4, "প্রোফাইল", "আমার তথ্য") {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
             AvatarCircle(vm, p.avatarUrl, p.fullName, 72.dp)
@@ -476,6 +477,31 @@ fun ProfileScreen(vm: AppViewModel) {
         PrimaryButton("তথ্য সংরক্ষণ", !vm.busy) { vm.saveProfile(name, fatherName, fatherPhone, motherName, motherPhone) }
         SectionTitle("সেটিংস")
         ReadyRow("পাসওয়ার্ড বদল") { vm.openChangePassword() }
+        vm.notificationPrefs?.let { prefs ->
+            Text("বিজ্ঞপ্তির পছন্দ", fontWeight = FontWeight.SemiBold)
+            Text(
+                "নিচেরগুলো বন্ধ রাখলে বিজ্ঞপ্তি আসবে না। নিরাপত্তা বা আর্থিকভাবে জরুরি বিজ্ঞপ্তি (বকেয়া, পেমেন্ট, জরুরি মিটিং) সবসময় আসবে।",
+                fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            val labels = mapOf(
+                "MEAL_OFF" to "কেউ মিল বন্ধ রাখলে",
+                "GUEST_MEAL" to "গেস্ট মিল যোগ হলে",
+                "RICE" to "চালের হিসাবে পরিবর্তন",
+                "MESSAGE" to "নতুন বার্তা",
+                "NOTICE" to "সাধারণ নোটিশ"
+            )
+            prefs.mutableKinds.forEach { kind ->
+                val muted = kind in prefs.mutedKinds
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(labels[kind] ?: kind, fontSize = 13.sp)
+                    Switch(checked = !muted, onCheckedChange = { on -> vm.toggleNotificationMute(kind, !on) })
+                }
+            }
+        }
         ControlRow("ভাষা (বাংলা / English)") { vm.comingSoon() }
         Text("থিম", fontWeight = FontWeight.SemiBold)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {

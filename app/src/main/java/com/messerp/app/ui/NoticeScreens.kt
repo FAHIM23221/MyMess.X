@@ -25,6 +25,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.messerp.app.data.AppNotification
+import com.messerp.app.data.Dates
+import com.messerp.app.data.ScheduledNotice
 import com.messerp.app.data.Money
 import com.messerp.app.data.Notifier
 import com.messerp.app.data.Push
@@ -96,6 +98,9 @@ fun NotificationsScreen(vm: AppViewModel) {
     var popup by rememberSaveable(vm.formVersion) { mutableStateOf(false) }
     var hText by rememberSaveable(vm.headlineText) { mutableStateOf(vm.headlineText) }
     var hOn by rememberSaveable(vm.headlineEnabled) { mutableStateOf(vm.headlineEnabled) }
+    var scheduleOn by rememberSaveable(vm.formVersion) { mutableStateOf(false) }
+    var scheduleAt by rememberSaveable(vm.formVersion) { mutableStateOf(Dates.addHoursLocal(Dates.nowDhakaLocal(), 1)) }
+    var cancelScheduledFor by remember { mutableStateOf<ScheduledNotice?>(null) }
 
     LaunchedEffect(Unit) { vm.loadNotifications() }
 
@@ -218,7 +223,21 @@ fun NotificationsScreen(vm: AppViewModel) {
                 } else {
                     Text("প্রাপক: সব সদস্য", fontSize = 13.sp)
                 }
-                PrimaryButton(if (type == MEETING) "জরুরি মিটিং নোটিফিকেশন পাঠান" else "নোটিফিকেশন পাঠান", !vm.busy) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Checkbox(checked = scheduleOn, onCheckedChange = { scheduleOn = it })
+                    Text("নির্ধারিত সময়ে পাঠান (এখনই নয়)")
+                }
+                if (scheduleOn) {
+                    DateTimeField("পাঠানোর সময়", scheduleAt) { scheduleAt = it }
+                    Text(
+                        "অ্যাপ বা ফোন বন্ধ থাকলে ঠিক সময়ে না গিয়ে, পরে কেউ অ্যাপ খুললে পাঠানো হবে। কিছুটা দেরি হতে পারে।",
+                        fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                PrimaryButton(
+                    if (scheduleOn) "নির্ধারণ করুন" else if (type == MEETING) "জরুরি মিটিং নোটিফিকেশন পাঠান" else "নোটিফিকেশন পাঠান",
+                    !vm.busy
+                ) {
                     val finalBody = if (type == MEETING) {
                         buildString {
                             if (meetTime.isNotBlank()) append("সময়: ").append(meetTime.trim()).append('\n')
@@ -228,13 +247,30 @@ fun NotificationsScreen(vm: AppViewModel) {
                     } else {
                         body
                     }
-                    vm.createNotice(
-                        title, finalBody,
-                        if (type == MEETING) "EMERGENCY" else level,
-                        if (isAdmin) audience else "MEMBERS",
-                        type, popup,
-                        if (type == MEETING) "GENERAL" else dept
-                    )
+                    val finalLevel = if (type == MEETING) "EMERGENCY" else level
+                    val finalAudience = if (isAdmin) audience else "MEMBERS"
+                    val finalDept = if (type == MEETING) "GENERAL" else dept
+                    if (scheduleOn) {
+                        vm.scheduleNotice(title, finalBody, finalLevel, finalAudience, type, popup, finalDept, scheduleAt)
+                    } else {
+                        vm.createNotice(title, finalBody, finalLevel, finalAudience, type, popup, finalDept)
+                    }
+                }
+            }
+
+            if (vm.scheduledNotices.isNotEmpty()) {
+                SectionTitle("নির্ধারিত নোটিশ (এখনো পাঠানো হয়নি)")
+                vm.scheduledNotices.forEach { s ->
+                    AppCard {
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                            StatusChip(if (s.noticeType == MEETING) "জরুরি মিটিং" else levelLabel(s.level))
+                            Text("পাঠানো হবে: " + ReceiptPdf.formatLocal(s.scheduledLocal), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                        Text(s.title, fontWeight = FontWeight.Bold)
+                        Text(s.body, fontSize = 13.sp)
+                        if (s.createdByName != null) Text("দিয়েছেন: " + s.createdByName, fontSize = 12.sp)
+                        OutlinedButton(onClick = { cancelScheduledFor = s }) { Text("বাতিল করুন") }
+                    }
                 }
             }
 
@@ -262,5 +298,9 @@ fun NotificationsScreen(vm: AppViewModel) {
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
+    }
+
+    cancelScheduledFor?.let { s ->
+        ReasonDialog("নির্ধারিত নোটিশ বাতিল", { reason -> vm.cancelScheduledNotice(s.id, reason); cancelScheduledFor = null }, { cancelScheduledFor = null })
     }
 }

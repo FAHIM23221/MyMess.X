@@ -68,6 +68,24 @@ object Dates {
     }
 
     /** Current time in Dhaka as "yyyy-MM-dd HH:mm". */
+    /** "yyyy-MM-dd HH:mm" (Dhaka wall clock, no offset) -> a timestamp the server accepts, Dhaka is always UTC+6 (no DST). */
+    fun toIso8601Dhaka(dateTimeLocal: String): String {
+        val parts = dateTimeLocal.split(" ")
+        return parts[0] + "T" + parts.getOrElse(1) { "00:00" } + ":00+06:00"
+    }
+
+    fun addHoursLocal(dateTimeLocal: String, hours: Int): String {
+        val c = Calendar.getInstance(DHAKA)
+        val d = dateTimeLocal.split(" ")[0].split("-").map { it.toInt() }
+        val t = dateTimeLocal.split(" ").getOrElse(1) { "00:00" }.split(":").map { it.toInt() }
+        c.set(d[0], d[1] - 1, d[2], t[0], t[1], 0)
+        c.add(Calendar.HOUR_OF_DAY, hours)
+        return String.format(
+            Locale.US, "%04d-%02d-%02d %02d:%02d",
+            c.get(Calendar.YEAR), c.get(Calendar.MONTH) + 1, c.get(Calendar.DAY_OF_MONTH), c.get(Calendar.HOUR_OF_DAY), c.get(Calendar.MINUTE)
+        )
+    }
+
     fun nowDhakaLocal(): String {
         val c = Calendar.getInstance(DHAKA)
         return String.format(

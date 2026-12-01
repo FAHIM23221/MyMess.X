@@ -1,6 +1,7 @@
 package com.messerp.app.ui
 
 import android.app.DatePickerDialog
+import android.app.TimePickerDialog
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Column
@@ -79,6 +80,29 @@ fun DateField(label: String, value: String, onPick: (String) -> Unit) {
             shape = RoundedCornerShape(12.dp),
             modifier = Modifier.fillMaxWidth()
         ) { Text(Dates.bnDate(value)) }
+    }
+}
+
+@Composable
+fun DateTimeField(label: String, value: String, onPick: (String) -> Unit) {
+    val context = LocalContext.current
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Text(label, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+        OutlinedButton(
+            onClick = {
+                val parts = value.split(" ")
+                val d = parts[0].split("-").map { it.toIntOrNull() ?: 1 }
+                val t = parts.getOrElse(1) { "00:00" }.split(":").map { it.toIntOrNull() ?: 0 }
+                DatePickerDialog(context, { _, y, m, day ->
+                    val newDate = Dates.format(y, m + 1, day)
+                    TimePickerDialog(context, { _, h, min ->
+                        onPick(newDate + " " + String.format("%02d:%02d", h, min))
+                    }, t[0], t[1], true).show()
+                }, d[0], d[1] - 1, d[2]).show()
+            },
+            shape = RoundedCornerShape(12.dp),
+            modifier = Modifier.fillMaxWidth()
+        ) { Text(Dates.bnDate(value.split(" ")[0]) + ", " + value.split(" ").getOrElse(1) { "00:00" }) }
     }
 }
 

@@ -70,7 +70,9 @@ import com.messerp.app.data.Leaderboard
 import com.messerp.app.data.LeaderboardRepository
 import com.messerp.app.data.MonthRow
 import com.messerp.app.data.PendingDeparture
+import com.messerp.app.data.NotificationPrefs
 import com.messerp.app.data.PaymentRow
+import com.messerp.app.data.ScheduledNotice
 import com.messerp.app.data.ReportCsv
 import com.messerp.app.data.RiceFineRepository
 import com.messerp.app.data.RiceSummary
@@ -137,8 +139,13 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     private val dueRepo = DueRepository(auth)
     private val dutyRepo = DutyRepository(auth)
     private val dutyIdem = Idem()
+    private val scheduleIdem = Idem()
     private val settingsPrefs = app.getSharedPreferences("settings", android.content.Context.MODE_PRIVATE)
     var themeMode by mutableStateOf(settingsPrefs.getString("theme_mode", "SYSTEM") ?: "SYSTEM")
+        private set
+    var scheduledNotices by mutableStateOf<List<ScheduledNotice>>(emptyList())
+        private set
+    var notificationPrefs by mutableStateOf<NotificationPrefs?>(null)
         private set
     private val riceRepo = RiceFineRepository(auth)
     private val chatRepo = ChatRepository(auth)
@@ -981,6 +988,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         adminDuties = emptyList()
         conversations = emptyList()
         reportMonth = ""
+        scheduledNotices = emptyList()
+        notificationPrefs = null
         monthLocks = emptyList()
         monthRows = emptyList()
         rentDailyMinor = 0L
@@ -1013,8 +1022,46 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun loadNotifications() {
         launchSafe {
             notifications = notifs.list(50)
-            if (canPublish) noticeHistory = notifs.noticeHistory()
+            if (canPublish) {
+                noticeHistory = notifs.noticeHistory()
+                scheduledNotices = notifs.scheduledNotices()
+            }
+            if (notificationPrefs == null) notificationPrefs = notifs.getPrefs()
         }
+    }
+
+    fun scheduleNotice(title: String, body: String, level: String, audience: String, type: String, popup: Boolean, department: String, scheduledAtLocal: String) {
+        val t = title.trim().ifEmpty { if (type == "EMERGENCY_MEETING") "জরুরি মিটিং" else "" }
+        if (t.isEmpty() || body.isBlank()) return error("শিরোনাম ও বিবরণ লিখুন।")
+        val iso = Dates.toIso8601Dhaka(scheduledAtLocal)
+        val reqId = scheduleIdem.idFor("$t|${body.trim()}|$level|$audience|$type|$popup|$department|$iso")
+        launchSafe {
+            notifs.scheduleNotice(t, body.trim(), level, audience, type, popup, department, iso, reqId)
+            scheduleIdem.clear()
+            scheduledNotices = notifs.scheduledNotices()
+            formVersion++
+            note("নোটিশ নির্ধারিত সময়ে পাঠানোর জন্য সারিতে রাখা হয়েছে।")
+        }
+    }
+
+    fun cancelScheduledNotice(id: String, reason: String) {
+        launchSafe {
+            notifs.cancelScheduledNotice(id, reason)
+            scheduledNotices = notifs.scheduledNotices()
+            note("নির্ধারিত নোটিশ বাতিল হয়েছে।")
+        }
+    }
+
+    fun loadNotificationPrefs() {
+        if (notificationPrefs != null) return
+        launchSafe { notificationPrefs = notifs.getPrefs() }
+    }
+
+    fun toggleNotificationMute(kind: String, muted: Boolean) {
+        val cur = notificationPrefs ?: return
+        val next = if (muted) cur.mutedKinds + kind else cur.mutedKinds - kind
+        notificationPrefs = cur.copy(mutedKinds = next)
+        launchSafe { notifs.setPrefs(next) }
     }
 
     fun markRead(id: String) {
