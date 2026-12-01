@@ -24,6 +24,7 @@ import com.messerp.app.ui.ChangePasswordScreen
 import com.messerp.app.ui.CashBookScreen
 import com.messerp.app.ui.ChatListScreen
 import com.messerp.app.ui.ChatScreen
+import com.messerp.app.ui.DepartureScreen
 import com.messerp.app.ui.DueScreen
 import com.messerp.app.ui.DutyScreen
 import com.messerp.app.ui.FinesScreen
@@ -88,6 +89,10 @@ class MainActivity : ComponentActivity() {
                         Screen.TransparencyPage -> {
                             BackHandler { vm.go(Screen.Home) }
                             TransparencyScreen(vm)
+                        }
+                        Screen.DeparturePage -> {
+                            BackHandler { vm.go(Screen.Home) }
+                            DepartureScreen(vm)
                         }
                         Screen.MonthClosePage -> {
                             BackHandler { vm.go(Screen.Home) }

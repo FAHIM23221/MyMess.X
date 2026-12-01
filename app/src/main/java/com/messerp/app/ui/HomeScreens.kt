@@ -331,6 +331,7 @@ fun AdminContent(vm: AppViewModel, me: Profile, isMain: Boolean) {
         ReadyRow("ম্যানেজার রোটেশন") { vm.openRotation() }
         ReadyRow("অডিট লগ") { vm.openAudit() }
         ReadyRow("মাস ক্লোজ ও তালা") { vm.openMonthClose() }
+        ReadyRow("মেস ছাড়ার প্রক্রিয়া") { vm.openDepartures() }
         ReadyRow("রিপোর্ট ও CSV") { vm.openReports() }
         ControlRow("নিরাপত্তা সেটিংস", soon)
     } else {
@@ -360,7 +361,10 @@ fun AdminContent(vm: AppViewModel, me: Profile, isMain: Boolean) {
             if (m.guardianWaived) Text("অভিভাবকের তথ্য ছাড়ের আওতায়", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(vertical = 4.dp)) {
                 StatusChip(roleLabel(m.role), positive = m.role != Role.MEMBER)
-                StatusChip(if (m.isActive) "সক্রিয়" else "স্থগিত", positive = m.isActive)
+                StatusChip(
+                    when (m.status) { "ACTIVE" -> "সক্রিয়"; "DEPARTED" -> "মেস ছেড়েছেন"; else -> "স্থগিত" },
+                    positive = m.isActive
+                )
             }
             val canReset = m.id != me.id && m.role != Role.MAIN_ADMIN && (isMain || m.role == Role.MEMBER)
             if (canReset || m.role == Role.MEMBER) {
@@ -369,7 +373,7 @@ fun AdminContent(vm: AppViewModel, me: Profile, isMain: Boolean) {
                     if (canReset) OutlinedButton(onClick = { resetFor = m }) { Text("পাসওয়ার্ড রিসেট") }
                 }
             }
-            val canStatus = m.id != me.id && m.role != Role.MAIN_ADMIN && (isMain || m.role == Role.MEMBER)
+            val canStatus = m.id != me.id && m.role != Role.MAIN_ADMIN && m.status != "DEPARTED" && (isMain || m.role == Role.MEMBER)
             val canRole = isMain && m.id != me.id && m.role != Role.MAIN_ADMIN
             if (canStatus || canRole) {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {

@@ -65,7 +65,9 @@ import com.messerp.app.data.Fine
 import com.messerp.app.data.MemberRice
 import com.messerp.app.data.MonthCloseRepository
 import com.messerp.app.data.MonthLock
+import com.messerp.app.data.DepartureRepository
 import com.messerp.app.data.MonthRow
+import com.messerp.app.data.PendingDeparture
 import com.messerp.app.data.PaymentRow
 import com.messerp.app.data.ReportCsv
 import com.messerp.app.data.RiceFineRepository
@@ -115,6 +117,7 @@ sealed interface Screen {
     data object FeedbackPage : Screen
     data object ReportPage : Screen
     data object MonthClosePage : Screen
+    data object DeparturePage : Screen
     data object ChangePasswordPage : Screen
 }
 
@@ -138,6 +141,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     private val chatRepo = ChatRepository(auth)
     private val toolsRepo = AdminToolsRepository(auth)
     private val monthRepo = MonthCloseRepository(auth)
+    private val departRepo = DepartureRepository(auth)
+    private val rentIdem = Idem()
     private val feedbackRepo = FeedbackRepository(auth)
     private val feedbackStore = FeedbackStore(app)
     private val feedbackIdem = Idem()
@@ -240,6 +245,10 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     var monthLocks by mutableStateOf<List<MonthLock>>(emptyList())
         private set
     var monthRows by mutableStateOf<List<MonthRow>>(emptyList())
+        private set
+    var rentDailyMinor by mutableStateOf(0L)
+        private set
+    var pendingDepartures by mutableStateOf<List<PendingDeparture>>(emptyList())
         private set
     var reportMonth by mutableStateOf("")
         private set
@@ -966,6 +975,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         reportMonth = ""
         monthLocks = emptyList()
         monthRows = emptyList()
+        rentDailyMinor = 0L
+        pendingDepartures = emptyList()
         myFeedback = emptyList()
         adminFeedback = emptyList()
         feedbackFilter = null
@@ -1773,6 +1784,64 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             monthRows = monthRepo.overview()
             monthLocks = monthRepo.locks()
             note("মাস আবার খোলা হয়েছে। সংশোধনের পর আবার বন্ধ করুন।")
+        }
+    }
+
+    // ---------- Prorated rent and departures ----------
+    fun openDepartures() {
+        go(Screen.DeparturePage)
+    }
+
+    fun loadDepartures() {
+        launchSafe {
+            rentDailyMinor = departRepo.policy().dailyMinor
+            pendingDepartures = departRepo.pending()
+            if (members.isEmpty()) members = admin.listMembers()
+        }
+    }
+
+    fun saveRentPolicy(amountText: String, reason: String) {
+        val minor = Money.parseTakaToMinor(amountText) ?: return error("সঠিক দৈনিক হার দিন।")
+        launchSafe {
+            departRepo.setPolicy(minor, reason)
+            rentDailyMinor = departRepo.policy().dailyMinor
+            note("দৈনিক ভাড়ার হার সংরক্ষিত হয়েছে।")
+        }
+    }
+
+    fun addProratedRent(memberId: String, month: String) {
+        val reqId = rentIdem.idFor("$memberId|$month")
+        launchSafe {
+            departRepo.addProratedRent(memberId, month, reqId)
+            rentIdem.clear()
+            refreshFinance()
+            note("আনুপাতিক ভাড়া বসানো হয়েছে।")
+        }
+    }
+
+    fun startDeparture(memberId: String, leaveDate: String, noteText: String) {
+        launchSafe {
+            departRepo.start(memberId, leaveDate, noteText)
+            pendingDepartures = departRepo.pending()
+            formVersion++
+            note("মেস ছাড়ার প্রক্রিয়া শুরু হয়েছে। সদস্যকে জানানো হয়েছে।")
+        }
+    }
+
+    fun cancelDeparture(memberId: String, reason: String) {
+        launchSafe {
+            departRepo.cancel(memberId, reason)
+            pendingDepartures = departRepo.pending()
+            note("মেস ছাড়ার প্রক্রিয়া বাতিল হয়েছে।")
+        }
+    }
+
+    fun finalizeDeparture(memberId: String) {
+        launchSafe {
+            departRepo.finalize(memberId, "")
+            pendingDepartures = departRepo.pending()
+            members = admin.listMembers()
+            note("সদস্যপদ শেষ করা হয়েছে।")
         }
     }
 }

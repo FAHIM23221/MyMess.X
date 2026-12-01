@@ -271,6 +271,13 @@ fun FinanceScreen(vm: AppViewModel) {
             }
             PrimaryButton("এই সদস্যকে যোগ করুন", !vm.busy) { vm.addCharge(chMember, chMonth, chCategory, chAmount, chDesc) }
             SecondaryButton("মোট পরিমাণ সব সক্রিয় সদস্যে সমান ভাগ") { vm.splitCharge(chMonth, chCategory, chAmount, chDesc) }
+            if (!utility && chCategory == "SEAT_RENT" && chMember.isNotEmpty()) {
+                Text(
+                    "ওপরের পরিমাণ টাইপ না করে, নিচের বাটনে চাপলে যোগদান বা ছাড়ার দিন বিবেচনা করে উপস্থিত দিনের ভাড়া নিজে হিসাব হয়ে বসবে।",
+                    fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                ProratedRentButton(vm, chMember, chMonth)
+            }
         }
 
         if (utility) {
