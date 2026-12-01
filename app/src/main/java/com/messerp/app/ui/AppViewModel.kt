@@ -66,6 +66,8 @@ import com.messerp.app.data.MemberRice
 import com.messerp.app.data.MonthCloseRepository
 import com.messerp.app.data.MonthLock
 import com.messerp.app.data.DepartureRepository
+import com.messerp.app.data.Leaderboard
+import com.messerp.app.data.LeaderboardRepository
 import com.messerp.app.data.MonthRow
 import com.messerp.app.data.PendingDeparture
 import com.messerp.app.data.PaymentRow
@@ -118,6 +120,7 @@ sealed interface Screen {
     data object ReportPage : Screen
     data object MonthClosePage : Screen
     data object DeparturePage : Screen
+    data object LeaderboardPage : Screen
     data object ChangePasswordPage : Screen
 }
 
@@ -142,6 +145,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     private val toolsRepo = AdminToolsRepository(auth)
     private val monthRepo = MonthCloseRepository(auth)
     private val departRepo = DepartureRepository(auth)
+    private val leaderRepo = LeaderboardRepository(auth)
     private val rentIdem = Idem()
     private val feedbackRepo = FeedbackRepository(auth)
     private val feedbackStore = FeedbackStore(app)
@@ -249,6 +253,10 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     var rentDailyMinor by mutableStateOf(0L)
         private set
     var pendingDepartures by mutableStateOf<List<PendingDeparture>>(emptyList())
+        private set
+    var leaderboardData by mutableStateOf<Leaderboard?>(null)
+        private set
+    var leaderboardMonth by mutableStateOf("")
         private set
     var reportMonth by mutableStateOf("")
         private set
@@ -977,6 +985,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         monthRows = emptyList()
         rentDailyMinor = 0L
         pendingDepartures = emptyList()
+        leaderboardData = null
+        leaderboardMonth = ""
         myFeedback = emptyList()
         adminFeedback = emptyList()
         feedbackFilter = null
@@ -1843,5 +1853,22 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             members = admin.listMembers()
             note("সদস্যপদ শেষ করা হয়েছে।")
         }
+    }
+
+    // ---------- Leaderboard ----------
+    fun openLeaderboard() {
+        leaderboardMonth = Dates.monthStart(Dates.todayDhaka())
+        leaderboardData = null
+        go(Screen.LeaderboardPage)
+    }
+
+    fun loadLeaderboard() {
+        if (leaderboardMonth.isEmpty()) leaderboardMonth = Dates.monthStart(Dates.todayDhaka())
+        launchSafe { leaderboardData = leaderRepo.get(leaderboardMonth) }
+    }
+
+    fun shiftLeaderboardMonth(delta: Int) {
+        leaderboardMonth = Dates.addMonths(leaderboardMonth, delta)
+        loadLeaderboard()
     }
 }

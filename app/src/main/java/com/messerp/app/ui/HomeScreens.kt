@@ -184,6 +184,7 @@ fun MemberContent(vm: AppViewModel, p: Profile) {
             Tile("আমার ব্যালেন্স", true) { vm.openBills() },
             Tile("চাল", true) { vm.openRice() },
             Tile("জরিমানা", true) { vm.openFines() },
+            Tile("লিডারবোর্ড", true) { vm.openLeaderboard() },
             Tile("পরামর্শ ও অভিযোগ", true) { vm.openFeedback() },
             Tile("স্বচ্ছতা ও ক্যাশ বুক", true) { vm.openTransparency("MESS") },
             Tile("পেমেন্ট ও রসিদ", true) { vm.openBills() },
@@ -286,6 +287,7 @@ fun AdminContent(vm: AppViewModel, me: Profile, isMain: Boolean) {
     tiles.add(Tile("বকেয়ার সীমা ও অবস্থা", true) { vm.openDue() })
     tiles.add(Tile("ডিউটি ও রোটেশন", true) { vm.openDuties() })
     tiles.add(Tile("চালের হিসাব", true) { vm.openRice() })
+    tiles.add(Tile("লিডারবোর্ড", true) { vm.openLeaderboard() })
     tiles.add(Tile("জরিমানা", true) { vm.openFines() })
     tiles.add(Tile("পরামর্শ ও অভিযোগ", true) { vm.openFeedback() })
     tiles.add(Tile("রিপোর্ট ও CSV", true) { vm.openReports() })
@@ -320,11 +322,12 @@ fun AdminContent(vm: AppViewModel, me: Profile, isMain: Boolean) {
             ) {
                 Column(modifier = Modifier.weight(1f)) {
                     Text("লিডারবোর্ড", fontWeight = FontWeight.Bold)
-                    Text(if (vm.leaderboard) "চালু" else "বন্ধ", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(if (vm.leaderboard) "চালু, সদস্যরা দেখতে পান" else "বন্ধ, শুধু অ্যাডমিন পূর্বরূপ দেখেন", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 Switch(checked = vm.leaderboard, onCheckedChange = { vm.toggleLeaderboard(it) }, enabled = !vm.busy)
             }
         }
+        ReadyRow("লিডারবোর্ড দেখুন") { vm.openLeaderboard() }
         SectionTitle("নিয়ন্ত্রণ")
         ReadyRow("ম্যানেজার ও নোটিশের অনুমতি") { vm.openManagers() }
         ReadyRow("বকেয়ার সীমা ও মিল নীতি") { vm.openDue() }
