@@ -7,6 +7,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.*
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
@@ -180,28 +182,28 @@ fun MemberContent(vm: AppViewModel, p: Profile) {
     }
     TileGrid(
         listOf(
-            Tile("মিল অন/অফ", true) { vm.go(Screen.Meal) },
-            Tile("আমার ব্যালেন্স", true) { vm.openBills() },
-            Tile("চাল", true) { vm.openRice() },
-            Tile("জরিমানা", true) { vm.openFines() },
-            Tile("লিডারবোর্ড", true) { vm.openLeaderboard() },
-            Tile("পরামর্শ ও অভিযোগ", true) { vm.openFeedback() },
-            Tile("স্বচ্ছতা ও ক্যাশ বুক", true) { vm.openTransparency("MESS") },
-            Tile("পেমেন্ট ও রসিদ", true) { vm.openBills() },
-            Tile("বিদ্যুৎ ও রাঁধুনি বিল", true) { vm.openBills("UTILITY") },
-            Tile("ডিউটি", true) { vm.openDuties() }
+            Tile("মিল অন/অফ", Icons.Filled.Fastfood, true) { vm.go(Screen.Meal) },
+            Tile("আমার ব্যালেন্স", Icons.Filled.AccountBalanceWallet, true) { vm.openBills() },
+            Tile("চাল", Icons.Filled.Grain, true) { vm.openRice() },
+            Tile("জরিমানা", Icons.Filled.Gavel, true) { vm.openFines() },
+            Tile("লিডারবোর্ড", Icons.Filled.EmojiEvents, true) { vm.openLeaderboard() },
+            Tile("পরামর্শ ও অভিযোগ", Icons.Filled.Feedback, true) { vm.openFeedback() },
+            Tile("স্বচ্ছতা ও ক্যাশ বুক", Icons.Filled.Visibility, true) { vm.openTransparency("MESS") },
+            Tile("পেমেন্ট ও রসিদ", Icons.Filled.Receipt, true) { vm.openBills() },
+            Tile("বিদ্যুৎ ও রাঁধুনি বিল", Icons.Filled.Bolt, true) { vm.openBills("UTILITY") },
+            Tile("ডিউটি", Icons.Filled.Assignment, true) { vm.openDuties() }
         )
     )
     if (vm.isMealMgr || vm.isBillMgr || vm.canPublish) {
         SectionTitle("ম্যানেজার প্যানেল")
         val mt = mutableListOf<Tile>()
         if (vm.isMealMgr) {
-            mt.add(Tile("বাজার খরচ ও গেস্ট মিল", true) { vm.go(Screen.Expenses) })
-            mt.add(Tile("সবার মিল ও রেট", true) { vm.go(Screen.Meal) })
-            mt.add(Tile("চাল জমা নিন", true) { vm.openRice() })
+            mt.add(Tile("বাজার খরচ ও গেস্ট মিল", Icons.Filled.ShoppingCart, true) { vm.go(Screen.Expenses) })
+            mt.add(Tile("সবার মিল ও রেট", Icons.Filled.RestaurantMenu, true) { vm.go(Screen.Meal) })
+            mt.add(Tile("চাল জমা নিন", Icons.Filled.Grain, true) { vm.openRice() })
         }
-        if (vm.isBillMgr) mt.add(Tile("বিদ্যুৎ ও রাঁধুনি বিল ম্যানেজ", true) { vm.openFinance("UTILITY") })
-        if (vm.canPublish) mt.add(Tile("নোটিশ ও নোটিফিকেশন", true) { vm.go(Screen.Notifications) })
+        if (vm.isBillMgr) mt.add(Tile("বিদ্যুৎ ও রাঁধুনি বিল ম্যানেজ", Icons.Filled.Bolt, true) { vm.openFinance("UTILITY") })
+        if (vm.canPublish) mt.add(Tile("নোটিশ ও নোটিফিকেশন", Icons.Filled.Campaign, true) { vm.go(Screen.Notifications) })
         TileGrid(mt)
     }
     val nextDuty = vm.myDuties.firstOrNull { it.status == "PENDING" }
@@ -276,24 +278,24 @@ fun AdminContent(vm: AppViewModel, me: Profile, isMain: Boolean) {
         }
     }
     SectionTitle("দ্রুত কাজ")
-    val tiles = mutableListOf(Tile("নতুন সদস্যের কোড", !vm.busy) { vm.createInvite(Role.MEMBER) })
+    val tiles = mutableListOf(Tile("নতুন সদস্যের কোড", Icons.Filled.PersonAdd, !vm.busy) { vm.createInvite(Role.MEMBER) })
     if (isMain) {
-        tiles.add(Tile("নতুন অ্যাডমিনের কোড", !vm.busy) { vm.createInvite(Role.ADMIN) })
-        tiles.add(Tile("অভিভাবক ছাড়ের সদস্য কোড", !vm.busy) { vm.createInvite(Role.MEMBER, true) })
+        tiles.add(Tile("নতুন অ্যাডমিনের কোড", Icons.Filled.AdminPanelSettings, !vm.busy) { vm.createInvite(Role.ADMIN) })
+        tiles.add(Tile("অভিভাবক ছাড়ের সদস্য কোড", Icons.Filled.FamilyRestroom, !vm.busy) { vm.createInvite(Role.MEMBER, true) })
     }
-    tiles.add(Tile("পেমেন্ট ও চার্জ", true) { vm.openFinance("MESS") })
-    tiles.add(Tile("বিদ্যুৎ ও রাঁধুনি বিল", true) { vm.openFinance("UTILITY") })
-    tiles.add(Tile("স্বচ্ছতা ও ক্যাশ বুক", true) { vm.openTransparency("MESS") })
-    tiles.add(Tile("বকেয়ার সীমা ও অবস্থা", true) { vm.openDue() })
-    tiles.add(Tile("ডিউটি ও রোটেশন", true) { vm.openDuties() })
-    tiles.add(Tile("চালের হিসাব", true) { vm.openRice() })
-    tiles.add(Tile("লিডারবোর্ড", true) { vm.openLeaderboard() })
-    tiles.add(Tile("জরিমানা", true) { vm.openFines() })
-    tiles.add(Tile("পরামর্শ ও অভিযোগ", true) { vm.openFeedback() })
-    tiles.add(Tile("রিপোর্ট ও CSV", true) { vm.openReports() })
-    tiles.add(Tile("বাজার খরচ ও গেস্ট মিল", true) { vm.go(Screen.Expenses) })
-    tiles.add(Tile("মিল ও রেট", true) { vm.go(Screen.Meal) })
-    tiles.add(Tile("নোটিশ দিন", true) { vm.go(Screen.Notifications) })
+    tiles.add(Tile("পেমেন্ট ও চার্জ", Icons.Filled.Payments, true) { vm.openFinance("MESS") })
+    tiles.add(Tile("বিদ্যুৎ ও রাঁধুনি বিল", Icons.Filled.Bolt, true) { vm.openFinance("UTILITY") })
+    tiles.add(Tile("স্বচ্ছতা ও ক্যাশ বুক", Icons.Filled.Visibility, true) { vm.openTransparency("MESS") })
+    tiles.add(Tile("বকেয়ার সীমা ও অবস্থা", Icons.Filled.WarningAmber, true) { vm.openDue() })
+    tiles.add(Tile("ডিউটি ও রোটেশন", Icons.Filled.AutoAwesomeMotion, true) { vm.openDuties() })
+    tiles.add(Tile("চালের হিসাব", Icons.Filled.Grain, true) { vm.openRice() })
+    tiles.add(Tile("লিডারবোর্ড", Icons.Filled.EmojiEvents, true) { vm.openLeaderboard() })
+    tiles.add(Tile("জরিমানা", Icons.Filled.Gavel, true) { vm.openFines() })
+    tiles.add(Tile("পরামর্শ ও অভিযোগ", Icons.Filled.Feedback, true) { vm.openFeedback() })
+    tiles.add(Tile("রিপোর্ট ও CSV", Icons.Filled.Description, true) { vm.openReports() })
+    tiles.add(Tile("বাজার খরচ ও গেস্ট মিল", Icons.Filled.ShoppingCart, true) { vm.go(Screen.Expenses) })
+    tiles.add(Tile("মিল ও রেট", Icons.Filled.RestaurantMenu, true) { vm.go(Screen.Meal) })
+    tiles.add(Tile("নোটিশ দিন", Icons.Filled.Campaign, true) { vm.go(Screen.Notifications) })
     TileGrid(tiles)
 
     Surface(color = MaterialTheme.colorScheme.primaryContainer, shape = RoundedCornerShape(12.dp)) {

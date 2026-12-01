@@ -29,6 +29,30 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.material3.Icon
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.AccountBalance
+import androidx.compose.material.icons.filled.AccountBalanceWallet
+import androidx.compose.material.icons.filled.AdminPanelSettings
+import androidx.compose.material.icons.filled.Assignment
+import androidx.compose.material.icons.filled.AutoAwesomeMotion
+import androidx.compose.material.icons.filled.Bolt
+import androidx.compose.material.icons.filled.Campaign
+import androidx.compose.material.icons.filled.Description
+import androidx.compose.material.icons.filled.EmojiEvents
+import androidx.compose.material.icons.filled.FamilyRestroom
+import androidx.compose.material.icons.filled.Fastfood
+import androidx.compose.material.icons.filled.Feedback
+import androidx.compose.material.icons.filled.Gavel
+import androidx.compose.material.icons.filled.Grain
+import androidx.compose.material.icons.filled.Payments
+import androidx.compose.material.icons.filled.PersonAdd
+import androidx.compose.material.icons.filled.Receipt
+import androidx.compose.material.icons.filled.RestaurantMenu
+import androidx.compose.material.icons.filled.ShoppingCart
+import androidx.compose.material.icons.filled.Visibility
+import androidx.compose.material.icons.filled.WarningAmber
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -107,7 +131,7 @@ fun StatusChip(text: String, positive: Boolean = false) {
     }
 }
 
-class Tile(val label: String, val enabled: Boolean, val onClick: () -> Unit)
+class Tile(val label: String, val icon: ImageVector = Icons.Filled.Assignment, val enabled: Boolean, val onClick: () -> Unit)
 
 @Composable
 fun ActionTile(tile: Tile, modifier: Modifier = Modifier) {
@@ -115,7 +139,7 @@ fun ActionTile(tile: Tile, modifier: Modifier = Modifier) {
     val c = MaterialTheme.colorScheme
     Column(
         modifier = modifier
-            .heightIn(min = 64.dp)
+            .heightIn(min = 76.dp)
             .clip(shape)
             .background(c.surface)
             .border(BorderStroke(1.dp, c.outlineVariant), shape)
@@ -124,6 +148,13 @@ fun ActionTile(tile: Tile, modifier: Modifier = Modifier) {
         verticalArrangement = Arrangement.Center,
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
+        Icon(
+            tile.icon,
+            contentDescription = null,
+            tint = if (tile.enabled) c.primary else c.onSurfaceVariant,
+            modifier = Modifier.size(26.dp)
+        )
+        Spacer(Modifier.height(6.dp))
         Text(
             tile.label,
             fontWeight = FontWeight.SemiBold,
