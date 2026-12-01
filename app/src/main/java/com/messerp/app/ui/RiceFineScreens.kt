@@ -85,8 +85,12 @@ fun RiceScreen(vm: AppViewModel) {
                 Text("মেসের মোট (এ মাস)", fontWeight = FontWeight.Bold)
                 KeyValue("প্রয়োজন", Weight.format(s.totalRequired))
                 KeyValue("জমা হয়েছে", Weight.format(s.totalSubmitted))
-                KeyValue("বাকি", Weight.format(s.totalDue))
-                KeyValue("বাড়তি", Weight.format(s.totalExtra))
+                KeyValue("এ মাসের বাকি", Weight.format(s.totalDue))
+                KeyValue("এ মাসের বাড়তি", Weight.format(s.totalExtra))
+                if (s.totalCarryDue > 0 || s.totalCarryExtra > 0) {
+                    KeyValue("আগের মাসগুলোর জের বাকি", Weight.format(s.totalCarryDue))
+                    KeyValue("আগের মাসগুলোর জের বাড়তি", Weight.format(s.totalCarryExtra))
+                }
                 Text(
                     "প্রতি সদস্যের নির্ধারিত পরিমাণ: " + (if (s.defaultRequired > 0) Weight.format(s.defaultRequired) else "ঠিক করা হয়নি"),
                     fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -97,8 +101,20 @@ fun RiceScreen(vm: AppViewModel) {
                     Text("আমার চাল (এ মাস)", fontWeight = FontWeight.Bold)
                     KeyValue("দেওয়ার কথা", Weight.format(mine.required))
                     KeyValue("জমা দিয়েছি", Weight.format(mine.submitted))
-                    KeyValue("বাকি", Weight.format(mine.due))
-                    KeyValue("বাড়তি", Weight.format(mine.extra))
+                    KeyValue("এ মাসের বাকি", Weight.format(mine.due))
+                    KeyValue("এ মাসের বাড়তি", Weight.format(mine.extra))
+                    if (mine.carryDue > 0 || mine.carryExtra > 0) {
+                        KeyValue("আগের মাসগুলো থেকে জের বাকি", Weight.format(mine.carryDue))
+                        KeyValue("আগের মাসগুলো থেকে জের বাড়তি", Weight.format(mine.carryExtra))
+                    }
+                    if (mine.carryDue > 0 || mine.carryExtra > 0) {
+                        AppCard {
+                            Text(
+                                "সব মিলিয়ে মোট " + (if (mine.totalDue > 0) "বাকি: " + Weight.format(mine.totalDue) else "বাড়তি: " + Weight.format(mine.totalExtra)),
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
+                    }
                 }
             }
             vm.memberRice?.let { mr ->
@@ -122,7 +138,14 @@ fun RiceScreen(vm: AppViewModel) {
                         Text("${m.name} (${m.code})", fontWeight = FontWeight.Bold)
                         KeyValue("দেওয়ার কথা", Weight.format(m.required))
                         KeyValue("জমা", Weight.format(m.submitted))
-                        KeyValue("বাকি / বাড়তি", Weight.format(m.due) + " / " + Weight.format(m.extra))
+                        KeyValue("এ মাসের বাকি / বাড়তি", Weight.format(m.due) + " / " + Weight.format(m.extra))
+                        if (m.carryDue > 0 || m.carryExtra > 0) {
+                            KeyValue("আগের মাসের জের বাকি / বাড়তি", Weight.format(m.carryDue) + " / " + Weight.format(m.carryExtra))
+                            Text(
+                                "মোট " + (if (m.totalDue > 0) "বাকি: " + Weight.format(m.totalDue) else "বাড়তি: " + Weight.format(m.totalExtra)),
+                                fontSize = 12.sp, fontWeight = FontWeight.Bold
+                            )
+                        }
                         OutlinedButton(onClick = { member = m.id; vm.selectRiceMember(m.id) }, enabled = !vm.busy) { Text("এন্ট্রি দেখুন") }
                     }
                 }
@@ -176,7 +199,7 @@ fun RiceScreen(vm: AppViewModel) {
                 }
             }
             Text(
-                "চালের বাকি টাকার বকেয়ার সঙ্গে যোগ হয় না, আলাদা দেখানো হয়। একক: ১ কেজি = ১০০০ গ্রাম।",
+                "চালের বাকি বা বাড়তি মাস পেরোলে পরের মাসে জের হিসেবে যোগ হয়। চালের বাকি টাকার বকেয়ার সঙ্গে যোগ হয় না, আলাদা দেখানো হয়। একক: ১ কেজি = ১০০০ গ্রাম।",
                 fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }

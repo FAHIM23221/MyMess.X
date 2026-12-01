@@ -34,7 +34,10 @@ object Weight {
     }
 }
 
-data class RiceMember(val id: String, val name: String, val code: String, val required: Long, val submitted: Long, val due: Long, val extra: Long)
+data class RiceMember(
+    val id: String, val name: String, val code: String, val required: Long, val submitted: Long, val due: Long, val extra: Long,
+    val carryDue: Long = 0, val carryExtra: Long = 0, val totalDue: Long = 0, val totalExtra: Long = 0
+)
 
 data class RiceSummary(
     val monthStart: String,
@@ -43,12 +46,17 @@ data class RiceSummary(
     val totalSubmitted: Long,
     val totalDue: Long,
     val totalExtra: Long,
+    val totalCarryDue: Long,
+    val totalCarryExtra: Long,
     val members: List<RiceMember>
 )
 
 data class RiceEntry(val id: String, val kind: String, val grams: Long, val date: String, val note: String?, val reversed: Boolean, val byName: String?)
 
-data class MemberRice(val monthStart: String, val required: Long, val submitted: Long, val entries: List<RiceEntry>)
+data class MemberRice(
+    val monthStart: String, val required: Long, val submitted: Long,
+    val carryDue: Long, val carryExtra: Long, val entries: List<RiceEntry>
+)
 
 data class Fine(
     val id: String,
@@ -102,10 +110,16 @@ class RiceFineRepository(private val auth: AuthRepository) {
             totalSubmitted = o.getLong("total_submitted_grams"),
             totalDue = o.getLong("total_due_grams"),
             totalExtra = o.getLong("total_extra_grams"),
+            totalCarryDue = o.optLong("total_carry_due_grams", 0),
+            totalCarryExtra = o.optLong("total_carry_extra_grams", 0),
             members = (0 until arr.length()).map {
                 val m = arr.getJSONObject(it)
-                RiceMember(m.getString("id"), m.getString("full_name"), m.getString("member_code"),
-                    m.getLong("required_grams"), m.getLong("submitted_grams"), m.getLong("due_grams"), m.getLong("extra_grams"))
+                RiceMember(
+                    m.getString("id"), m.getString("full_name"), m.getString("member_code"),
+                    m.getLong("required_grams"), m.getLong("submitted_grams"), m.getLong("due_grams"), m.getLong("extra_grams"),
+                    m.optLong("carry_due_grams", 0), m.optLong("carry_extra_grams", 0),
+                    m.optLong("total_due_grams", m.getLong("due_grams")), m.optLong("total_extra_grams", m.getLong("extra_grams"))
+                )
             }
         )
     }
@@ -121,6 +135,7 @@ class RiceFineRepository(private val auth: AuthRepository) {
         val arr: JSONArray = o.getJSONArray("entries")
         return MemberRice(
             o.getString("month_start"), o.getLong("required_grams"), o.getLong("submitted_grams"),
+            o.optLong("carry_due_grams", 0), o.optLong("carry_extra_grams", 0),
             (0 until arr.length()).map {
                 val e = arr.getJSONObject(it)
                 RiceEntry(e.getString("id"), e.getString("kind"), e.getLong("grams"), e.getString("entry_date"),
