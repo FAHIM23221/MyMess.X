@@ -97,13 +97,13 @@ fun HomeScreen(vm: AppViewModel) {
     val p = vm.profile ?: return
     val title = when (p.role) {
         Role.MEMBER -> p.fullName
-        Role.ADMIN -> "ম্যানেজার ড্যাশবোর্ড"
-        Role.MAIN_ADMIN -> "নিয়ন্ত্রণ কেন্দ্র"
+        Role.ADMIN -> tr("ম্যানেজার ড্যাশবোর্ড", "Manager dashboard")
+        Role.MAIN_ADMIN -> tr("নিয়ন্ত্রণ কেন্দ্র", "Control center")
     }
     val subtitle = when (p.role) {
-        Role.MEMBER -> "আসসালামু আলাইকুম"
-        Role.ADMIN -> "অ্যাডমিন প্যানেল"
-        Role.MAIN_ADMIN -> "মূল অ্যাডমিন"
+        Role.MEMBER -> tr("আসসালামু আলাইকুম", "Welcome")
+        Role.ADMIN -> tr("অ্যাডমিন প্যানেল", "Admin panel")
+        Role.MAIN_ADMIN -> tr("মূল অ্যাডমিন", "Main admin")
     }
     AppScaffold(vm, 0, title, subtitle, headline = true) {
         MessageText(vm)
@@ -123,15 +123,15 @@ fun MyInfoCard(vm: AppViewModel, p: Profile) {
     AppCard {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             AvatarCircle(vm, p.avatarUrl, p.fullName, 48.dp)
-            Text("আমার তথ্য", fontWeight = FontWeight.Bold)
+            Text(tr("আমার তথ্য", "My info"), fontWeight = FontWeight.Bold)
         }
-        KeyValue("সদস্য আইডি", p.memberCode)
-        KeyValue("রোল", roleLabel(p.role))
+        KeyValue(tr("সদস্য আইডি", "Member ID"), p.memberCode)
+        KeyValue(tr("রোল", "Role"), roleLabel(p.role))
         if (p.role == Role.MEMBER) {
-            KeyValue("রুম / সিট", "${p.roomNo ?: "—"} / ${p.seatNo ?: "—"}")
-            KeyValue("ম্যানেজার", if (vm.isManagerNow) "হ্যাঁ" else "না")
+            KeyValue(tr("রুম / সিট", "Room / seat"), "${p.roomNo ?: "—"} / ${p.seatNo ?: "—"}")
+            KeyValue(tr("ম্যানেজার", "Manager"), if (vm.isManagerNow) tr("হ্যাঁ", "Yes") else tr("না", "No"))
         }
-        KeyValue("যোগদান", Dates.bnDate(p.joinDate))
+        KeyValue(tr("যোগদান", "Joined"), Dates.bnDate(p.joinDate))
     }
 }
 
@@ -142,82 +142,82 @@ fun MemberContent(vm: AppViewModel, p: Profile) {
     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         val lg = vm.myLedger
         val bal = when {
-            lg == null -> Triple("আমার ব্যালেন্স", "—", "লোড হচ্ছে")
-            lg.dueMinor > 0 -> Triple("আমার বাকি", Money.format(lg.dueMinor), "পরিশোধ করুন")
-            lg.advanceMinor > 0 -> Triple("অগ্রিম জমা", Money.format(lg.advanceMinor), "পরের চার্জে সমন্বয় হবে")
-            else -> Triple("আমার ব্যালেন্স", "৳ " + Money.bn("0.00"), "কোনো বাকি নেই")
+            lg == null -> Triple(tr("আমার ব্যালেন্স", "My balance"), "—", tr("লোড হচ্ছে", "Loading"))
+            lg.dueMinor > 0 -> Triple(tr("আমার বাকি", "I owe"), Money.format(lg.dueMinor), tr("পরিশোধ করুন", "Please pay"))
+            lg.advanceMinor > 0 -> Triple(tr("অগ্রিম জমা", "Advance"), Money.format(lg.advanceMinor), tr("পরের চার্জে সমন্বয় হবে", "Will offset future charges"))
+            else -> Triple(tr("আমার ব্যালেন্স", "My balance"), "৳ " + Money.bn("0.00"), tr("কোনো বাকি নেই", "Nothing due"))
         }
         StatCard(bal.first, bal.second, Modifier.weight(1f), bal.third)
-        StatCard("প্রতি মিলের রেট", Money.formatRate(vm.summary?.rateMinor), Modifier.weight(1f), "বাজার খরচ ÷ মোট মিল")
+        StatCard(tr("প্রতি মিলের রেট", "Rate per meal"), Money.formatRate(vm.summary?.rateMinor), Modifier.weight(1f), tr("বাজার খরচ ÷ মোট মিল", "Market cost ÷ total meals"))
     }
     val ul = vm.myUtilLedger
     val ub = when {
-        ul == null -> Triple("বিদ্যুৎ ও রাঁধুনি বিল", "—", "লোড হচ্ছে")
-        ul.dueMinor > 0 -> Triple("বিদ্যুৎ ও রাঁধুনি বাকি", Money.format(ul.dueMinor), "পরিশোধ করুন")
-        ul.advanceMinor > 0 -> Triple("বিদ্যুৎ ও রাঁধুনি অগ্রিম", Money.format(ul.advanceMinor), "পরের বিলে সমন্বয় হবে")
-        else -> Triple("বিদ্যুৎ ও রাঁধুনি বিল", "৳ " + Money.bn("0.00"), "কোনো বাকি নেই")
+        ul == null -> Triple(tr("বিদ্যুৎ ও রাঁধুনি বিল", "Electricity & chef bill"), "—", tr("লোড হচ্ছে", "Loading"))
+        ul.dueMinor > 0 -> Triple(tr("বিদ্যুৎ ও রাঁধুনি বাকি", "Electricity & chef due"), Money.format(ul.dueMinor), tr("পরিশোধ করুন", "Please pay"))
+        ul.advanceMinor > 0 -> Triple(tr("বিদ্যুৎ ও রাঁধুনি অগ্রিম", "Electricity & chef advance"), Money.format(ul.advanceMinor), tr("পরের বিলে সমন্বয় হবে", "Will offset the next bill"))
+        else -> Triple(tr("বিদ্যুৎ ও রাঁধুনি বিল", "Electricity & chef bill"), "৳ " + Money.bn("0.00"), tr("কোনো বাকি নেই", "Nothing due"))
     }
     StatCard(ub.first, ub.second, Modifier.fillMaxWidth(), ub.third)
     val ds = vm.dueStatus
     if (ds != null && (ds.policy.configured || ds.status != "CLEAR")) {
         AppCard(modifier = Modifier.clickable { vm.openDue() }) {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text("বকেয়ার অবস্থা", fontWeight = FontWeight.Bold)
+                Text(tr("বকেয়ার অবস্থা", "Due status"), fontWeight = FontWeight.Bold)
                 StatusChip(dueLabel(ds.status), positive = ds.status == "CLEAR")
             }
-            Text("মোট বকেয়া: " + Money.format(ds.totalDueMinor))
-            if (ds.riceDueGrams > 0) Text("চালের বাকি: " + com.messerp.app.data.Weight.format(ds.riceDueGrams))
-            if (ds.suspended) Text("বকেয়ার কারণে আপনার মিল স্থগিত আছে।", color = MaterialTheme.colorScheme.error, fontWeight = FontWeight.SemiBold)
+            Text(tr("মোট বকেয়া: ", "Total due: ") + Money.format(ds.totalDueMinor))
+            if (ds.riceDueGrams > 0) Text(tr("চালের বাকি: ", "Rice due: ") + com.messerp.app.data.Weight.format(ds.riceDueGrams))
+            if (ds.suspended) Text(tr("বকেয়ার কারণে আপনার মিল স্থগিত আছে।", "Your meals are suspended due to unpaid dues."), color = MaterialTheme.colorScheme.error, fontWeight = FontWeight.SemiBold)
         }
     }
     val st = vm.mealStatus
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         if (st != null) {
-            StatusChip("সকাল: ${if (st.breakfast) "চালু" else "বন্ধ"}", st.breakfast)
-            StatusChip("দুপুর: ${if (st.lunch) "চালু" else "বন্ধ"}", st.lunch)
-            StatusChip("রাত: ${if (st.dinner) "চালু" else "বন্ধ"}", st.dinner)
+            StatusChip(tr("সকাল: ", "Breakfast: ") + (if (st.breakfast) tr("চালু", "On") else tr("বন্ধ", "Off")), st.breakfast)
+            StatusChip(tr("দুপুর: ", "Lunch: ") + (if (st.lunch) tr("চালু", "On") else tr("বন্ধ", "Off")), st.lunch)
+            StatusChip(tr("রাত: ", "Dinner: ") + (if (st.dinner) tr("চালু", "On") else tr("বন্ধ", "Off")), st.dinner)
         } else {
-            StatusChip("আজকের মিল: লোড হচ্ছে")
+            StatusChip(tr("আজকের মিল: লোড হচ্ছে", "Today's meals: loading"))
         }
     }
     TileGrid(
         listOf(
-            Tile("মিল অন/অফ", Icons.Filled.Fastfood, true) { vm.go(Screen.Meal) },
-            Tile("আমার ব্যালেন্স", Icons.Filled.AccountBalanceWallet, true) { vm.openBills() },
-            Tile("চাল", Icons.Filled.Grain, true) { vm.openRice() },
-            Tile("জরিমানা", Icons.Filled.Gavel, true) { vm.openFines() },
-            Tile("লিডারবোর্ড", Icons.Filled.EmojiEvents, true) { vm.openLeaderboard() },
-            Tile("পরামর্শ ও অভিযোগ", Icons.Filled.Feedback, true) { vm.openFeedback() },
-            Tile("স্বচ্ছতা ও ক্যাশ বুক", Icons.Filled.Visibility, true) { vm.openTransparency("MESS") },
-            Tile("পেমেন্ট ও রসিদ", Icons.Filled.Receipt, true) { vm.openBills() },
-            Tile("বিদ্যুৎ ও রাঁধুনি বিল", Icons.Filled.Bolt, true) { vm.openBills("UTILITY") },
-            Tile("ডিউটি", Icons.Filled.Assignment, true) { vm.openDuties() }
+            Tile(tr("মিল অন/অফ", "Meal on/off"), Icons.Filled.Fastfood, true) { vm.go(Screen.Meal) },
+            Tile(tr("আমার ব্যালেন্স", "My balance"), Icons.Filled.AccountBalanceWallet, true) { vm.openBills() },
+            Tile(tr("চাল", "Rice"), Icons.Filled.Grain, true) { vm.openRice() },
+            Tile(tr("জরিমানা", "Fines"), Icons.Filled.Gavel, true) { vm.openFines() },
+            Tile(tr("লিডারবোর্ড", "Leaderboard"), Icons.Filled.EmojiEvents, true) { vm.openLeaderboard() },
+            Tile(tr("পরামর্শ ও অভিযোগ", "Suggestions & complaints"), Icons.Filled.Feedback, true) { vm.openFeedback() },
+            Tile(tr("স্বচ্ছতা ও ক্যাশ বুক", "Transparency & cash book"), Icons.Filled.Visibility, true) { vm.openTransparency("MESS") },
+            Tile(tr("পেমেন্ট ও রসিদ", "Payments & receipts"), Icons.Filled.Receipt, true) { vm.openBills() },
+            Tile(tr("বিদ্যুৎ ও রাঁধুনি বিল", "Electricity & chef bill"), Icons.Filled.Bolt, true) { vm.openBills("UTILITY") },
+            Tile(tr("ডিউটি", "Duties"), Icons.Filled.Assignment, true) { vm.openDuties() }
         )
     )
     if (vm.isMealMgr || vm.isBillMgr || vm.canPublish) {
-        SectionTitle("ম্যানেজার প্যানেল")
+        SectionTitle(tr("ম্যানেজার প্যানেল", "Manager panel"))
         val mt = mutableListOf<Tile>()
         if (vm.isMealMgr) {
-            mt.add(Tile("বাজার খরচ ও গেস্ট মিল", Icons.Filled.ShoppingCart, true) { vm.go(Screen.Expenses) })
-            mt.add(Tile("সবার মিল ও রেট", Icons.Filled.RestaurantMenu, true) { vm.go(Screen.Meal) })
-            mt.add(Tile("চাল জমা নিন", Icons.Filled.Grain, true) { vm.openRice() })
+            mt.add(Tile(tr("বাজার খরচ ও গেস্ট মিল", "Market expense & guest meals"), Icons.Filled.ShoppingCart, true) { vm.go(Screen.Expenses) })
+            mt.add(Tile(tr("সবার মিল ও রেট", "Everyone's meals & rate"), Icons.Filled.RestaurantMenu, true) { vm.go(Screen.Meal) })
+            mt.add(Tile(tr("চাল জমা নিন", "Receive rice"), Icons.Filled.Grain, true) { vm.openRice() })
         }
-        if (vm.isBillMgr) mt.add(Tile("বিদ্যুৎ ও রাঁধুনি বিল ম্যানেজ", Icons.Filled.Bolt, true) { vm.openFinance("UTILITY") })
-        if (vm.canPublish) mt.add(Tile("নোটিশ ও নোটিফিকেশন", Icons.Filled.Campaign, true) { vm.go(Screen.Notifications) })
+        if (vm.isBillMgr) mt.add(Tile(tr("বিদ্যুৎ ও রাঁধুনি বিল ম্যানেজ", "Manage electricity & chef bill"), Icons.Filled.Bolt, true) { vm.openFinance("UTILITY") })
+        if (vm.canPublish) mt.add(Tile(tr("নোটিশ ও নোটিফিকেশন", "Notices & notifications"), Icons.Filled.Campaign, true) { vm.go(Screen.Notifications) })
         TileGrid(mt)
     }
     val nextDuty = vm.myDuties.firstOrNull { it.status == "PENDING" }
     AppCard(modifier = Modifier.clickable { vm.openDuties() }) {
-        Text("আমার পরবর্তী ডিউটি", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(tr("আমার পরবর্তী ডিউটি", "My next duty"), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Text(
-            if (nextDuty == null) "কোনো অপেক্ষমাণ ডিউটি নেই" else dutyLabel(nextDuty.type) + " · " + Dates.bnDate(nextDuty.date),
+            if (nextDuty == null) tr("কোনো অপেক্ষমাণ ডিউটি নেই", "No pending duty") else dutyLabel(nextDuty.type) + " · " + Dates.bnDate(nextDuty.date),
             fontWeight = FontWeight.SemiBold
         )
     }
     val latest = vm.notifications.firstOrNull { it.kind == "NOTICE" }
     AppCard(modifier = Modifier.clickable { vm.go(Screen.Notifications) }) {
-        Text("সর্বশেষ নোটিশ", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Text(latest?.let { Money.bn(it.title) } ?: "কোনো নোটিশ নেই", fontWeight = FontWeight.SemiBold)
+        Text(tr("সর্বশেষ নোটিশ", "Latest notice"), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(latest?.let { Money.bn(it.title) } ?: tr("কোনো নোটিশ নেই", "No notice yet"), fontWeight = FontWeight.SemiBold)
     }
 }
 

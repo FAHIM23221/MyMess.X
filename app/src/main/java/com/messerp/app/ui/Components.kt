@@ -162,7 +162,7 @@ fun ActionTile(tile: Tile, modifier: Modifier = Modifier) {
             textAlign = TextAlign.Center,
             color = if (tile.enabled) c.onSurface else c.onSurfaceVariant
         )
-        if (!tile.enabled) Text("শীঘ্রই আসছে", fontSize = 11.sp, color = c.onSurfaceVariant)
+        if (!tile.enabled) Text(tr("শীঘ্রই আসছে", "Coming soon"), fontSize = 11.sp, color = c.onSurfaceVariant)
     }
 }
 
@@ -195,7 +195,10 @@ fun BottomBar(
     active: Int, unread: Int, chatUnread: Int,
     onHome: () -> Unit, onMeal: () -> Unit, onNotices: () -> Unit, onChat: () -> Unit, onProfile: () -> Unit
 ) {
-    val labels = listOf("হোম", "মিল", "নোটিশ", "বার্তা", "প্রোফাইল")
+    val labels = listOf(
+        tr("হোম", "Home"), tr("মিল", "Meals"), tr("নোটিশ", "Notices"), tr("বার্তা", "Chat"), tr("প্রোফাইল", "Profile")
+    )
+    val en = LocalLanguage.current == "en"
     val c = MaterialTheme.colorScheme
     Surface(color = c.surface, shadowElevation = 6.dp) {
         Row(modifier = Modifier.fillMaxWidth().padding(bottom = 4.dp)) {
@@ -220,8 +223,8 @@ fun BottomBar(
                     )
                     Text(
                         when {
-                            i == 2 && unread > 0 -> label + " (" + Money.bn(unread.toLong()) + ")"
-                            i == 3 && chatUnread > 0 -> label + " (" + Money.bn(chatUnread.toLong()) + ")"
+                            i == 2 && unread > 0 -> label + " (" + (if (en) unread.toString() else Money.bn(unread.toLong())) + ")"
+                            i == 3 && chatUnread > 0 -> label + " (" + (if (en) chatUnread.toString() else Money.bn(chatUnread.toLong())) + ")"
                             else -> label
                         },
                         modifier = Modifier.padding(vertical = 14.dp),
