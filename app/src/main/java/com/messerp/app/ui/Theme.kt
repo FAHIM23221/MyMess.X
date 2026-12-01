@@ -2,10 +2,16 @@ package com.messerp.app.ui
 
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.googlefonts.Font
+import androidx.compose.ui.text.googlefonts.GoogleFont
+import com.messerp.app.R
 
 private val Light = lightColorScheme(
     primary = Color(0xFF1F7A4D),
@@ -30,6 +36,42 @@ private val Dark = darkColorScheme(
     onErrorContainer = Color(0xFFFFDAD6)
 )
 
+// Hind Siliguri is Google's dedicated Bengali-script font, fetched through Android's standard
+// "downloadable fonts" system (needs Google Play Services and, the first time, internet). If a
+// phone cannot fetch it — no Play Services, or fully offline on first run — text quietly falls
+// back to the phone's own default font; nothing breaks.
+private val fontProvider = GoogleFont.Provider(
+    providerAuthority = "com.google.android.gms.fonts",
+    providerPackage = "com.google.android.gms",
+    certificates = R.array.com_google_android_gms_fonts_certs
+)
+private val hindSiliguri = GoogleFont("Hind Siliguri")
+private val AppFontFamily = FontFamily(
+    Font(googleFont = hindSiliguri, fontProvider = fontProvider, weight = FontWeight.Normal),
+    Font(googleFont = hindSiliguri, fontProvider = fontProvider, weight = FontWeight.Medium),
+    Font(googleFont = hindSiliguri, fontProvider = fontProvider, weight = FontWeight.SemiBold),
+    Font(googleFont = hindSiliguri, fontProvider = fontProvider, weight = FontWeight.Bold)
+)
+
+private val BaseTypography = Typography()
+private val AppTypography = Typography(
+    displayLarge = BaseTypography.displayLarge.copy(fontFamily = AppFontFamily),
+    displayMedium = BaseTypography.displayMedium.copy(fontFamily = AppFontFamily),
+    displaySmall = BaseTypography.displaySmall.copy(fontFamily = AppFontFamily),
+    headlineLarge = BaseTypography.headlineLarge.copy(fontFamily = AppFontFamily),
+    headlineMedium = BaseTypography.headlineMedium.copy(fontFamily = AppFontFamily),
+    headlineSmall = BaseTypography.headlineSmall.copy(fontFamily = AppFontFamily),
+    titleLarge = BaseTypography.titleLarge.copy(fontFamily = AppFontFamily, fontWeight = FontWeight.SemiBold),
+    titleMedium = BaseTypography.titleMedium.copy(fontFamily = AppFontFamily, fontWeight = FontWeight.SemiBold),
+    titleSmall = BaseTypography.titleSmall.copy(fontFamily = AppFontFamily, fontWeight = FontWeight.SemiBold),
+    bodyLarge = BaseTypography.bodyLarge.copy(fontFamily = AppFontFamily),
+    bodyMedium = BaseTypography.bodyMedium.copy(fontFamily = AppFontFamily),
+    bodySmall = BaseTypography.bodySmall.copy(fontFamily = AppFontFamily),
+    labelLarge = BaseTypography.labelLarge.copy(fontFamily = AppFontFamily),
+    labelMedium = BaseTypography.labelMedium.copy(fontFamily = AppFontFamily),
+    labelSmall = BaseTypography.labelSmall.copy(fontFamily = AppFontFamily)
+)
+
 /** mode: "SYSTEM" follows the phone, "LIGHT" and "DARK" force one look. */
 @Composable
 fun MessTheme(mode: String = "SYSTEM", content: @Composable () -> Unit) {
@@ -38,5 +80,5 @@ fun MessTheme(mode: String = "SYSTEM", content: @Composable () -> Unit) {
         "LIGHT" -> false
         else -> isSystemInDarkTheme()
     }
-    MaterialTheme(colorScheme = if (dark) Dark else Light, content = content)
+    MaterialTheme(colorScheme = if (dark) Dark else Light, typography = AppTypography, content = content)
 }
