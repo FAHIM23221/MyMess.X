@@ -334,6 +334,7 @@ fun AdminContent(vm: AppViewModel, me: Profile, isMain: Boolean) {
         ReadyRow("ম্যানেজার ও নোটিশের অনুমতি") { vm.openManagers() }
         ReadyRow("বকেয়ার সীমা ও মিল নীতি") { vm.openDue() }
         ReadyRow("ম্যানেজার রোটেশন") { vm.openRotation() }
+        ReadyRow("ডিউটি অটো-রোটেশন") { vm.openDutyAutoRotation() }
         ReadyRow("অডিট লগ") { vm.openAudit() }
         ReadyRow("মাস ক্লোজ ও তালা") { vm.openMonthClose() }
         ReadyRow("মেস ছাড়ার প্রক্রিয়া") { vm.openDepartures() }

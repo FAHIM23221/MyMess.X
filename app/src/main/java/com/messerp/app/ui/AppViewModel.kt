@@ -47,6 +47,8 @@ import com.messerp.app.data.OutboxItem
 import com.messerp.app.data.DueBoard
 import com.messerp.app.data.DueRepository
 import com.messerp.app.data.DueStatus
+import com.messerp.app.data.DutyAutoRotationRepository
+import com.messerp.app.data.DutyAutoRotationRule
 import com.messerp.app.data.Duty
 import com.messerp.app.data.DutyEvent
 import com.messerp.app.data.DutyRepository
@@ -113,6 +115,7 @@ sealed interface Screen {
     data object DuePage : Screen
     data object DutyPage : Screen
     data object RotationPage : Screen
+    data object DutyAutoRotationPage : Screen
     data object RicePage : Screen
     data object FinesPage : Screen
     data object ChatListPage : Screen
@@ -139,6 +142,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     private val dueRepo = DueRepository(auth)
     private val dutyRepo = DutyRepository(auth)
     private val dutyIdem = Idem()
+    private val dutyAutoRepo = DutyAutoRotationRepository(auth)
     private val scheduleIdem = Idem()
     private val settingsPrefs = app.getSharedPreferences("settings", android.content.Context.MODE_PRIVATE)
     var themeMode by mutableStateOf(settingsPrefs.getString("theme_mode", "SYSTEM") ?: "SYSTEM")
@@ -238,6 +242,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     var adminDuties by mutableStateOf<List<Duty>>(emptyList())
         private set
     var roster by mutableStateOf<List<Duty>>(emptyList())
+        private set
+    var dutyAutoRotations by mutableStateOf<List<DutyAutoRotationRule>>(emptyList())
         private set
     var rotation by mutableStateOf<Rotation?>(null)
         private set
@@ -1014,6 +1020,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         myFines = emptyList()
         adminFines = emptyList()
         roster = emptyList()
+        dutyAutoRotations = emptyList()
         rotation = null
         historyFor = null
         history = emptyList()
@@ -1307,6 +1314,34 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     fun openRotation() {
         go(Screen.RotationPage)
+    }
+
+    fun openDutyAutoRotation() {
+        go(Screen.DutyAutoRotationPage)
+    }
+
+    fun loadDutyAutoRotations() {
+        launchSafe { dutyAutoRotations = dutyAutoRepo.list() }
+    }
+
+    fun saveDutyAutoRotation(dutyType: String, intervalText: String, memberIds: List<String>, startDate: String, notesText: String) {
+        val interval = intervalText.toIntOrNull()
+        if (interval == null || interval < 1 || interval > 90) return error("দিনের সংখ্যা ১ থেকে ৯০-এর মধ্যে দিন।")
+        if (memberIds.isEmpty()) return error("ক্রমে অন্তত একজন সদস্য বাছুন।")
+        launchSafe {
+            dutyAutoRepo.set(dutyType, interval, memberIds, startDate, notesText)
+            dutyAutoRotations = dutyAutoRepo.list()
+            formVersion++
+            note("অটো-রোটেশন নিয়ম সংরক্ষিত হয়েছে।")
+        }
+    }
+
+    fun pauseDutyAutoRotation(dutyType: String, reason: String) {
+        launchSafe {
+            dutyAutoRepo.pause(dutyType, reason)
+            dutyAutoRotations = dutyAutoRepo.list()
+            note("নিয়ম বন্ধ করা হয়েছে।")
+        }
     }
 
     fun loadRotation() {

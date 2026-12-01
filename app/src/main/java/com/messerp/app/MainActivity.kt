@@ -26,6 +26,7 @@ import com.messerp.app.ui.ChatListScreen
 import com.messerp.app.ui.ChatScreen
 import com.messerp.app.ui.DepartureScreen
 import com.messerp.app.ui.DueScreen
+import com.messerp.app.ui.DutyAutoRotationScreen
 import com.messerp.app.ui.DutyScreen
 import com.messerp.app.ui.FinesScreen
 import com.messerp.app.ui.ReportScreen
@@ -138,6 +139,10 @@ class MainActivity : ComponentActivity() {
                         Screen.DutyPage -> {
                             BackHandler { vm.go(Screen.Home) }
                             DutyScreen(vm)
+                        }
+                        Screen.DutyAutoRotationPage -> {
+                            BackHandler { vm.go(Screen.Home) }
+                            DutyAutoRotationScreen(vm)
                         }
                         Screen.RotationPage -> {
                             BackHandler { vm.go(Screen.Home) }
