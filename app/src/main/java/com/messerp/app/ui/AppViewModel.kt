@@ -13,6 +13,7 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.messerp.app.BuildConfig
 import com.messerp.app.config.AppConfig
 import com.messerp.app.data.AdminRepository
 import com.messerp.app.data.AppNotification
@@ -127,6 +128,7 @@ sealed interface Screen {
     data object DeparturePage : Screen
     data object LeaderboardPage : Screen
     data object ChangePasswordPage : Screen
+    data object AccessDenied : Screen
 }
 
 class AppViewModel(app: Application) : AndroidViewModel(app) {
@@ -331,11 +333,24 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     val configured: Boolean get() = AppConfig.isSupabaseConfigured
 
+    /** True in the separate Main Admin app; false in the member/manager/admin app. */
+    val mainAdminApp: Boolean get() = BuildConfig.APP_MODE == "mainadmin"
+
+    /** Screens that exist only in the Main Admin app. */
+    private val mainAdminOnlyScreens = setOf(
+        Screen.AuditPage, Screen.MonthClosePage, Screen.DeparturePage,
+        Screen.RotationPage, Screen.DutyAutoRotationPage, Screen.Managers
+    )
+
     init {
         restore()
     }
 
     fun go(target: Screen) {
+        if (!mainAdminApp && target in mainAdminOnlyScreens) {
+            note("এই প্যানেল মূল অ্যাডমিন অ্যাপে (MyMess Main Admin) পাওয়া যাবে।")
+            return
+        }
         if (target != Screen.ChatPage) stopChatLoop()
         message = null
         screen = target
@@ -407,6 +422,13 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     private suspend fun enter(p: Profile) {
         profile = p
+        // The Main Admin app opens only for the MAIN_ADMIN role. Access comes from the
+        // server-side role, so granting or revoking it takes effect on the next
+        // app open or refresh (restore() re-reads the profile from the server).
+        if (mainAdminApp && p.role != Role.MAIN_ADMIN) {
+            screen = Screen.AccessDenied
+            return
+        }
         screen = Screen.Home
         startNotifications()
         conversations = chatStore.loadConversations(p.id)

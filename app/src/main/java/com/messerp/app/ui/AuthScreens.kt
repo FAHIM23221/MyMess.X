@@ -131,7 +131,7 @@ fun LoginScreen(vm: AppViewModel, adminMode: Boolean) {
         Spacer(Modifier.height(24.dp))
         LogoMark()
         Text(
-            if (adminMode) tr("অ্যাডমিন লগইন", "Admin login") else tr("স্মার্ট ট্রান্সপারেন্ট\nমেস", "Smart Transparent\nMess"),
+            if (vm.mainAdminApp) tr("মূল অ্যাডমিন লগইন", "Main admin login") else if (adminMode) tr("অ্যাডমিন লগইন", "Admin login") else tr("স্মার্ট ট্রান্সপারেন্ট\nমেস", "Smart Transparent\nMess"),
             fontSize = 26.sp,
             fontWeight = FontWeight.Bold,
             lineHeight = 32.sp
@@ -161,7 +161,9 @@ fun LoginScreen(vm: AppViewModel, adminMode: Boolean) {
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.fillMaxWidth()
             )
-            SecondaryButton(tr("ইনভাইট কোড দিয়ে যোগ দিন", "Join with an invite code")) { vm.go(Screen.Register) }
+            if (!vm.mainAdminApp) {
+                SecondaryButton(tr("ইনভাইট কোড দিয়ে যোগ দিন", "Join with an invite code")) { vm.go(Screen.Register) }
+            }
             Text(
                 tr("অ্যাপ সংস্করণ ${BuildConfig.VERSION_NAME}", "App version ${BuildConfig.VERSION_NAME}"),
                 fontSize = 12.sp,
@@ -171,7 +173,7 @@ fun LoginScreen(vm: AppViewModel, adminMode: Boolean) {
                     .padding(top = 24.dp)
                     .clickable {
                         taps++
-                        if (taps >= 7) {
+                        if (taps >= 7 && !vm.mainAdminApp) {
                             taps = 0
                             vm.go(Screen.AdminLogin)
                         }

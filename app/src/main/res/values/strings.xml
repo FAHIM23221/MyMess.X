@@ -1,4 +1,4 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">Smart Mess</string>
+    <!-- app_name is supplied per build flavor in app/build.gradle.kts (MyMess / MyMess Main Admin). -->
 </resources>

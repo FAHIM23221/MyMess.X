@@ -29,11 +29,29 @@ android {
         applicationId = "com.messerp.app"
         minSdk = 24
         targetSdk = 34
-        versionCode = 2
-        versionName = "0.1.0"
+        versionCode = 3
+        versionName = "0.2.0"
 
         buildConfigField("String", "SUPABASE_URL", "\"${supabaseValue("SUPABASE_URL")}\"")
         buildConfigField("String", "SUPABASE_ANON_KEY", "\"${supabaseValue("SUPABASE_ANON_KEY")}\"")
+    }
+    // Two apps from one codebase: "user" carries the member, manager and admin panels;
+    // "mainadmin" carries only the main-admin panel. Both share one Supabase backend,
+    // and panel access always comes from the server-side role.
+    flavorDimensions += "app"
+    productFlavors {
+        create("user") {
+            dimension = "app"
+            applicationId = "com.messerp.app"
+            buildConfigField("String", "APP_MODE", "\"user\"")
+            resValue("string", "app_name", "MyMess")
+        }
+        create("mainadmin") {
+            dimension = "app"
+            applicationId = "com.messerp.mainadmin"
+            buildConfigField("String", "APP_MODE", "\"mainadmin\"")
+            resValue("string", "app_name", "MyMess Main Admin")
+        }
     }
     buildFeatures {
         compose = true
@@ -45,6 +63,21 @@ android {
     }
     kotlinOptions { jvmTarget = "17" }
 }
+
+// CI uploads app/build/outputs/apk/debug/*.apk, so copy both flavor APKs there
+// with clear names after every debug assemble.
+val copyFlavorApks = tasks.register<Copy>("copyFlavorApks") {
+    from(layout.buildDirectory.dir("outputs/apk/user/debug")) {
+        include("*.apk")
+        rename { "MyMess-user.apk" }
+    }
+    from(layout.buildDirectory.dir("outputs/apk/mainadmin/debug")) {
+        include("*.apk")
+        rename { "MyMess-mainadmin.apk" }
+    }
+    into(layout.buildDirectory.dir("outputs/apk/debug"))
+}
+tasks.named("assembleDebug") { finalizedBy(copyFlavorApks) }
 
 dependencies {
     implementation(platform("androidx.compose:compose-bom:2024.09.00"))

@@ -12,6 +12,7 @@ import androidx.compose.material.icons.filled.*
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -111,7 +112,19 @@ fun HomeScreen(vm: AppViewModel) {
         when (p.role) {
             Role.MEMBER -> MemberContent(vm, p)
             Role.ADMIN -> AdminContent(vm, p, false)
-            Role.MAIN_ADMIN -> AdminContent(vm, p, true)
+            // In the user app the main admin keeps the admin panel; the control
+            // center itself lives only in the separate Main Admin app.
+            Role.MAIN_ADMIN -> AdminContent(vm, p, vm.mainAdminApp)
+        }
+        if (p.role == Role.MAIN_ADMIN && !vm.mainAdminApp) {
+            Surface(color = MaterialTheme.colorScheme.primaryContainer, shape = RoundedCornerShape(12.dp)) {
+                Text(
+                    "মূল অ্যাডমিন প্যানেল (নিয়ন্ত্রণ কেন্দ্র, অডিট লগ, রোল বদল) আলাদা অ্যাপে পাওয়া যাবে: MyMess Main Admin।",
+                    modifier = Modifier.padding(12.dp),
+                    fontSize = 13.sp,
+                    color = MaterialTheme.colorScheme.onPrimaryContainer
+                )
+            }
         }
         ManagerCard(vm)
         MyInfoCard(vm, p)
@@ -223,6 +236,46 @@ fun MemberContent(vm: AppViewModel, p: Profile) {
 }
 
 private class Pending(val target: Profile, val role: Role?, val status: String?, val label: String)
+
+/** Shown in the Main Admin app when the signed-in account is not MAIN_ADMIN. */
+@Composable
+fun AccessDeniedScreen(vm: AppViewModel) {
+    val p = vm.profile
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(20.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        Spacer(Modifier.size(24.dp))
+        Text("অ্যাক্সেস নেই", fontSize = 24.sp, fontWeight = FontWeight.Bold)
+        Text(
+            "এই অ্যাপটি (MyMess Main Admin) শুধু মূল অ্যাডমিনের জন্য। আপনার অ্যাকাউন্টে মূল অ্যাডমিন অ্যাক্সেস নেই।",
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        if (p != null) {
+            AppCard {
+                KeyValue("নাম", p.fullName)
+                KeyValue("রোল", roleLabel(p.role))
+                KeyValue("সদস্য আইডি", p.memberCode)
+            }
+        }
+        Text(
+            "মূল অ্যাডমিন আপনাকে অ্যাক্সেস দিলে নিচের রিফ্রেশ বোতাম চাপুন — প্যানেল সঙ্গে সঙ্গে খুলে যাবে। সাধারণ কাজের জন্য MyMess অ্যাপ ব্যবহার করুন।",
+            fontSize = 13.sp,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        MessageText(vm)
+        PrimaryButton("রিফ্রেশ করুন", !vm.busy) { vm.restore() }
+        OutlinedButton(
+            onClick = { vm.logout() },
+            shape = RoundedCornerShape(12.dp),
+            colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error),
+            modifier = Modifier.fillMaxWidth()
+        ) { Text("লগআউট", fontWeight = FontWeight.Bold) }
+    }
+}
 
 @Composable
 fun ReadyRow(title: String, onClick: () -> Unit) {
@@ -479,6 +532,12 @@ fun ProfileScreen(vm: AppViewModel) {
         PrimaryButton("তথ্য সংরক্ষণ", !vm.busy) { vm.saveProfile(name, fatherName, fatherPhone, motherName, motherPhone) }
         SectionTitle("সেটিংস")
         ReadyRow("পাসওয়ার্ড বদল") { vm.openChangePassword() }
+        ReadyRow("অ্যাক্সেস রিফ্রেশ") { vm.restore() }
+        Text(
+            "অ্যাডমিন আপনার রোল বা প্যানেল বদলে থাকলে রিফ্রেশ করলেই নতুন প্যানেল দেখা যাবে।",
+            fontSize = 12.sp,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
         vm.notificationPrefs?.let { prefs ->
             Text("বিজ্ঞপ্তির পছন্দ", fontWeight = FontWeight.SemiBold)
             Text(

@@ -17,6 +17,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.messerp.app.data.Notifier
+import com.messerp.app.ui.AccessDeniedScreen
 import com.messerp.app.ui.AppViewModel
 import com.messerp.app.ui.NotificationsScreen
 import com.messerp.app.ui.AuditScreen
@@ -82,6 +83,7 @@ class MainActivity : ComponentActivity() {
                             BackHandler { vm.go(Screen.Login) }
                             RegisterScreen(vm)
                         }
+                        Screen.AccessDenied -> AccessDeniedScreen(vm)
                         Screen.Home -> HomeScreen(vm)
                         Screen.Meal -> {
                             BackHandler { vm.go(Screen.Home) }
