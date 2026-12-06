@@ -22,7 +22,12 @@ import androidx.compose.ui.unit.sp
 import com.messerp.app.data.ManagerRow
 import com.messerp.app.data.Role
 
-private fun typeLabel(t: String) = if (t == "MEAL") "মিল ম্যানেজার" else "বিদ্যুৎ ও রাঁধুনি বিল ম্যানেজার"
+private fun typeLabel(t: String) = when (t) {
+    "MEAL" -> "মিল ম্যানেজার"
+    "ELECTRICITY" -> "বিদ্যুৎ ম্যানেজার"
+    "COOK" -> "রাঁধুনি ও জ্বালানি ম্যানেজার"
+    else -> "বিদ্যুৎ ও রাঁধুনি বিল ম্যানেজার"
+}
 
 /** Main Admin only: give or take back manager duties and notice permissions. */
 @Composable
@@ -43,9 +48,10 @@ fun ManagersScreen(vm: AppViewModel) {
         AppCard {
             Text("কীভাবে কাজ করে", fontWeight = FontWeight.Bold)
             Text(
-                "মিল ম্যানেজার: বাজার খরচ, গেস্ট মিল ও সবার মিলের সারসংক্ষেপ দেখেন। " +
-                    "বিদ্যুৎ ও রাঁধুনি বিল ম্যানেজার: এই দুই বিল সংগ্রহ, পেমেন্ট, বকেয়া ও রসিদ সামলান (মেসের মূল খাতা ছুঁতে পারেন না)। " +
-                    "দুজনেই নিজের বিভাগের নোটিশ দিতে পারেন। সাধারণ নোটিশ ও জরুরি মিটিং শুধু আপনি অনুমতি দিলে পারবেন। " +
+                "তিনটি আলাদা দায়িত্ব: মিল ম্যানেজার (বাজার খরচ, গেস্ট মিল, চাল, সবার মিলের সারসংক্ষেপ), " +
+                    "বিদ্যুৎ ম্যানেজার (বিদ্যুৎ বিলের চার্জ, খরচ ও পেমেন্ট), রাঁধুনি ও জ্বালানি ম্যানেজার (রাঁধুনির বিল ও গ্যাসের চার্জ, খরচ ও পেমেন্ট)। " +
+                    "একজনকে একাধিক দায়িত্ব দেওয়া যায়, আবার এক দায়িত্বে একাধিক জন থাকতে পারেন। " +
+                    "রোটেশনের চলতি ম্যানেজার তিনটি দায়িত্বই পান। সবাই নিজের বিভাগের নোটিশ দিতে পারেন; সাধারণ নোটিশ ও জরুরি মিটিং শুধু আপনি অনুমতি দিলে পারবেন। " +
                     "ম্যানেজাররা সাধারণ সদস্যই থাকেন, তাই নিজের নামে চার্জ বা পেমেন্ট এন্ট্রি করতে পারেন না।",
                 fontSize = 13.sp
             )
@@ -87,8 +93,9 @@ fun ManagersScreen(vm: AppViewModel) {
             }
             Text("দায়িত্ব", fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                ChoiceChip("মিল ম্যানেজার", type == "MEAL") { type = "MEAL" }
-                ChoiceChip("বিদ্যুৎ ও রাঁধুনি", type == "BILL") { type = "BILL" }
+                ChoiceChip("মিল", type == "MEAL") { type = "MEAL" }
+                ChoiceChip("বিদ্যুৎ", type == "ELECTRICITY") { type = "ELECTRICITY" }
+                ChoiceChip("রাঁধুনি ও জ্বালানি", type == "COOK") { type = "COOK" }
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Checkbox(checked = general, onCheckedChange = { general = it })

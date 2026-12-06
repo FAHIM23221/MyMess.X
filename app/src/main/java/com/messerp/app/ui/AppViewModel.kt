@@ -344,7 +344,17 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     var myUtilLedger by mutableStateOf<MemberLedger?>(null)
         private set
     val isMealMgr: Boolean get() = managerRoles.any { it.type == "MEAL" }
-    val isBillMgr: Boolean get() = managerRoles.any { it.type == "BILL" }
+    val isElectricityMgr: Boolean get() = managerRoles.any { it.type == "ELECTRICITY" || it.type == "BILL" }
+    val isCookMgr: Boolean get() = managerRoles.any { it.type == "COOK" || it.type == "BILL" }
+    val isBillMgr: Boolean get() = isElectricityMgr || isCookMgr
+    fun canManageCategory(category: String): Boolean {
+        if (uiRole != null && uiRole != Role.MEMBER) return true
+        return when (category) {
+            "ELECTRICITY" -> isElectricityMgr
+            "CHEF", "GAS" -> isCookMgr
+            else -> false
+        }
+    }
     val canGeneralNotice: Boolean get() = managerRoles.any { it.canGeneralNotice }
     val canMeetingNotice: Boolean get() = managerRoles.any { it.canMeetingNotice }
     val canPublish: Boolean get() = (uiRole != null && uiRole != Role.MEMBER) || managerRoles.isNotEmpty()

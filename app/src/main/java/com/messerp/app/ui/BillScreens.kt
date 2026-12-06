@@ -32,7 +32,7 @@ private fun catLabel(c: String) = when (c) {
     "ELECTRICITY" -> "বিদ্যুৎ বিল"
     "CHEF" -> "রাঁধুনি বিল"
     "WIFI" -> "ওয়াই-ফাই"
-    "GAS" -> "গ্যাস"
+    "GAS" -> "জ্বালানি (গ্যাস)"
     "WATER" -> "পানি"
     "FINE" -> "জরিমানা"
     "PAYMENT" -> "পেমেন্ট"
@@ -106,7 +106,7 @@ fun LedgerView(
                         (if (e.reversed) "বাতিল হয়েছে: " else "চার্জ: ") + Money.format(e.amountMinor),
                         fontWeight = FontWeight.Bold
                     )
-                    if (admin && !e.reversed) {
+                    if (admin && !e.reversed && vm.canManageCategory(e.category)) {
                         OutlinedButton(onClick = { onReverseCharge(e.id) }, enabled = !vm.busy) { Text("চার্জ বাতিল করুন") }
                     }
                 }
@@ -166,7 +166,11 @@ fun FinanceScreen(vm: AppViewModel) {
     if (!isAdmin && !(utility && vm.isBillMgr)) return
     val isMain = (p.role == Role.MAIN_ADMIN || p.role == Role.DEVELOPER)
     val today = vm.mealStatus?.today ?: Dates.todayDhaka()
-    val cats = if (utility) listOf("ELECTRICITY", "CHEF") else listOf("SEAT_RENT", "WIFI", "GAS", "WATER", "OTHER")
+    val utilityCats = buildList {
+        if (isAdmin || vm.isElectricityMgr) add("ELECTRICITY")
+        if (isAdmin || vm.isCookMgr) { add("CHEF"); add("GAS") }
+    }
+    val cats = if (utility) utilityCats else listOf("SEAT_RENT", "WIFI", "WATER", "OTHER")
     val people = vm.dues?.members ?: emptyList()
     val others = people.filter { it.id != p.id }
 
@@ -187,7 +191,7 @@ fun FinanceScreen(vm: AppViewModel) {
     var mealForce by rememberSaveable(vm.formVersion) { mutableStateOf(false) }
     var mealReason by rememberSaveable(vm.formVersion) { mutableStateOf("") }
 
-    var exCat by rememberSaveable(vm.formVersion, book) { mutableStateOf("ELECTRICITY") }
+    var exCat by rememberSaveable(vm.formVersion, book) { mutableStateOf(utilityCats.firstOrNull() ?: "ELECTRICITY") }
     var exAmount by rememberSaveable(vm.formVersion, book) { mutableStateOf("") }
     var exDate by rememberSaveable(vm.formVersion, book) { mutableStateOf(today) }
     var exDesc by rememberSaveable(vm.formVersion, book) { mutableStateOf("") }
@@ -200,7 +204,7 @@ fun FinanceScreen(vm: AppViewModel) {
     AppScaffold(
         vm, 0,
         if (utility) "বিদ্যুৎ ও রাঁধুনি বিল" else "পেমেন্ট ও চার্জ",
-        if (isAdmin) "অ্যাডমিন" else "বিল ম্যানেজার"
+        if (isAdmin) "অ্যাডমিন" else "ম্যানেজার"
     ) {
         MessageText(vm)
         if (isAdmin) BookSwitch(vm)
@@ -288,7 +292,7 @@ fun FinanceScreen(vm: AppViewModel) {
                     fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    listOf("ELECTRICITY", "CHEF").forEach { c -> ChoiceChip(catLabel(c), exCat == c) { exCat = c } }
+                    utilityCats.forEach { c -> ChoiceChip(catLabel(c), exCat == c) { exCat = c } }
                 }
                 Field("পরিমাণ (টাকা)", exAmount, { exAmount = it }, KeyboardType.Decimal, hint = "0.00")
                 DateField("পরিশোধের তারিখ", exDate) { exDate = it }

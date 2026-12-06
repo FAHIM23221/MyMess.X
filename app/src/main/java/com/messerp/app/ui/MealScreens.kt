@@ -53,7 +53,7 @@ private fun categoryLabel(c: String) = when (c) {
     else -> tr("অন্যান্য", "Other")
 }
 
-private val CATEGORIES = listOf("MARKET", "RICE", "GAS", "WIFI", "WATER", "REPAIR", "CLEANING", "OTHER")
+private val CATEGORIES = listOf("MARKET", "RICE", "WIFI", "WATER", "REPAIR", "CLEANING", "OTHER")
 
 @Composable
 fun ReasonDialog(title: String, onConfirm: (String) -> Unit, onDismiss: () -> Unit) {

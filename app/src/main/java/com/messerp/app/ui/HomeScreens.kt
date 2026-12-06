@@ -232,7 +232,8 @@ fun MemberContent(vm: AppViewModel, p: Profile) {
             mt.add(Tile(tr("সবার মিল ও রেট", "Everyone's meals & rate"), Icons.Filled.RestaurantMenu, true) { vm.go(Screen.Meal) })
             mt.add(Tile(tr("চাল জমা নিন", "Receive rice"), Icons.Filled.Grain, true) { vm.openRice() })
         }
-        if (vm.isBillMgr) mt.add(Tile(tr("বিদ্যুৎ ও রাঁধুনি বিল ম্যানেজ", "Manage electricity & chef bill"), Icons.Filled.Bolt, true) { vm.openFinance("UTILITY") })
+        if (vm.isElectricityMgr) mt.add(Tile(tr("বিদ্যুৎ বিল ম্যানেজ", "Manage electricity bill"), Icons.Filled.Bolt, true) { vm.openFinance("UTILITY") })
+        if (vm.isCookMgr) mt.add(Tile(tr("রাঁধুনি ও জ্বালানি ম্যানেজ", "Manage cook & fuel"), Icons.Filled.RestaurantMenu, true) { vm.openFinance("UTILITY") })
         if (vm.canPublish && vm.appSettings.featureNotices) mt.add(Tile(tr("নোটিশ ও নোটিফিকেশন", "Notices & notifications"), Icons.Filled.Campaign, true) { vm.go(Screen.Notifications) })
         TileGrid(mt)
     }
