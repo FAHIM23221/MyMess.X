@@ -118,7 +118,7 @@ fun SlotCheck(label: String, checked: Boolean, onChange: (Boolean) -> Unit) {
 
 @Composable
 fun MealScreen(vm: AppViewModel) {
-    val p = vm.profile ?: return
+    val p = vm.uiProfile ?: return
     val isAdmin = p.role != Role.MEMBER
     val status = vm.mealStatus
     val summary = vm.summary
@@ -245,7 +245,7 @@ fun MealScreen(vm: AppViewModel) {
 
 @Composable
 fun ExpensesScreen(vm: AppViewModel) {
-    val p = vm.profile ?: return
+    val p = vm.uiProfile ?: return
     if (p.role == Role.MEMBER && !vm.isMealMgr) return
     val today = vm.mealStatus?.today ?: Dates.todayDhaka()
     var category by rememberSaveable(vm.formVersion) { mutableStateOf("MARKET") }

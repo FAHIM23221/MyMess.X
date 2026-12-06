@@ -320,7 +320,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     val isBillMgr: Boolean get() = managerRoles.any { it.type == "BILL" }
     val canGeneralNotice: Boolean get() = managerRoles.any { it.canGeneralNotice }
     val canMeetingNotice: Boolean get() = managerRoles.any { it.canMeetingNotice }
-    val canPublish: Boolean get() = (profile?.let { it.role != Role.MEMBER } == true) || managerRoles.isNotEmpty()
+    val canPublish: Boolean get() = (uiRole != null && uiRole != Role.MEMBER) || managerRoles.isNotEmpty()
     var popupQueue by mutableStateOf<List<AppNotification>>(emptyList())
         private set
     var headlineEnabled by mutableStateOf(false)
@@ -333,22 +333,51 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     val configured: Boolean get() = AppConfig.isSupabaseConfigured
 
-    /** True in the separate Main Admin app; false in the member/manager/admin app. */
+    /** True in the separate Admin app; false in the member/manager (user) app. */
     val mainAdminApp: Boolean get() = BuildConfig.APP_MODE == "mainadmin"
 
-    /** Screens that exist only in the Main Admin app. */
+    /**
+     * Admin tools exist only in the Admin app. In the user app an ADMIN or
+     * MAIN_ADMIN account is shown the member panel only (they are mess members
+     * too), so every screen and data load branches on [uiRole], never on the
+     * raw server role. The server still enforces the real role per request.
+     */
+    val adminUi: Boolean get() = mainAdminApp && uiRole?.let { it != Role.MEMBER } == true
+
+    /** Profile as this app may present it: member view in the user app. */
+    val uiProfile: Profile? get() = profile?.let { if (mainAdminApp) it else it.copy(role = Role.MEMBER) }
+
+    val uiRole: Role? get() = uiProfile?.role
+
+    /**
+     * Stricter alternative, off by default: block admin logins in the user app
+     * entirely instead of showing the member panel. Flip to true to enable.
+     */
+    private val blockAdminLoginInUserApp = true
+
+    /** Screens that exist only for the main admin (inside the Admin app). */
     private val mainAdminOnlyScreens = setOf(
         Screen.AuditPage, Screen.MonthClosePage, Screen.DeparturePage,
         Screen.RotationPage, Screen.DutyAutoRotationPage, Screen.Managers
     )
+
+    /** Screens that need admin access in this app (Admin app only). */
+    private val adminOnlyScreens = mainAdminOnlyScreens + Screen.ReportPage
 
     init {
         restore()
     }
 
     fun go(target: Screen) {
-        if (!mainAdminApp && target in mainAdminOnlyScreens) {
-            note("এই প্যানেল মূল অ্যাডমিন অ্যাপে (MyMess Main Admin) পাওয়া যাবে।")
+        if (target in mainAdminOnlyScreens && uiRole != Role.MAIN_ADMIN) {
+            note(
+                if (!mainAdminApp) "অ্যাডমিন প্যানেল আলাদা অ্যাপে (MyMess Admin) পাওয়া যাবে।"
+                else "এই প্যানেল শুধু মূল অ্যাডমিনের জন্য।"
+            )
+            return
+        }
+        if (target in adminOnlyScreens && !adminUi) {
+            note("অ্যাডমিন প্যানেল আলাদা অ্যাপে (MyMess Admin) পাওয়া যাবে।")
             return
         }
         if (target != Screen.ChatPage) stopChatLoop()
@@ -422,10 +451,16 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     private suspend fun enter(p: Profile) {
         profile = p
-        // The Main Admin app opens only for the MAIN_ADMIN role. Access comes from the
+        // The Admin app opens only for ADMIN and MAIN_ADMIN. Access comes from the
         // server-side role, so granting or revoking it takes effect on the next
         // app open or refresh (restore() re-reads the profile from the server).
-        if (mainAdminApp && p.role != Role.MAIN_ADMIN) {
+        if (mainAdminApp && p.role == Role.MEMBER) {
+            screen = Screen.AccessDenied
+            return
+        }
+        // The user app never grants admin access: admin accounts get the member
+        // panel (or, with blockAdminLoginInUserApp, no entry at all).
+        if (!mainAdminApp && blockAdminLoginInUserApp && p.role != Role.MEMBER) {
             screen = Screen.AccessDenied
             return
         }
@@ -444,12 +479,12 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         try {
             rotation = dutyRepo.rotation()
             monthLocks = monthRepo.locks()
-            if (p.role == Role.MEMBER) myDuties = dutyRepo.myDuties()
+            if (uiRole == Role.MEMBER) myDuties = dutyRepo.myDuties()
         } catch (e: Exception) {
             // The manager and duty cards appear once the server answers.
         }
         try {
-            if (p.role == Role.MEMBER) dueStatus = dueRepo.myStatus() else dueBoard = dueRepo.board()
+            if (uiRole == Role.MEMBER) dueStatus = dueRepo.myStatus() else dueBoard = dueRepo.board()
         } catch (e: Exception) {
             // The due card appears once the server answers.
         }
@@ -463,13 +498,13 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         } catch (e: Exception) {
             error("মিলের তথ্য আনা যায়নি।")
         }
-        if (p.role == Role.MEMBER) try {
+        if (uiRole == Role.MEMBER) try {
             myLedger = ledgerRepo.ledger(null, null, "MESS")
             myUtilLedger = ledgerRepo.ledger(null, null, "UTILITY")
         } catch (e: Exception) {
             // The balance card stays empty; the Bills screen shows the real error if it persists.
         }
-        if (p.role != Role.MEMBER) {
+        if (uiRole != Role.MEMBER) {
             try {
                 dues = ledgerRepo.dues()
             } catch (e: Exception) {
@@ -568,7 +603,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     fun refreshAdmin() {
         val p = profile ?: return
-        if (p.role == Role.MEMBER) return
+        if (!adminUi) return
         launchSafe { loadAdminData(p) }
     }
 
@@ -595,6 +630,16 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    /** Hands MAIN_ADMIN to [target]; this account becomes ADMIN and re-enters with its new panel. */
+    fun transferMainAdmin(target: Profile, reason: String) {
+        launchSafe {
+            admin.transferMainAdmin(target.id, reason.trim())
+            val p = auth.restore()
+            if (p == null) screen = Screen.Login else enter(p)
+            note("মূল অ্যাডমিনের দায়িত্ব হস্তান্তর হয়েছে। আপনি এখন অ্যাডমিন।")
+        }
+    }
+
     fun changeStatus(target: Profile, status: String, reason: String) {
         launchSafe {
             admin.setStatus(target.id, status, reason.trim())
@@ -613,7 +658,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     private suspend fun refreshMeal() {
         // Admins have no personal meal account; they only see the mess-wide summary.
-        if (profile?.role == Role.MEMBER) mealStatus = meals.myStatus()
+        if (uiRole == Role.MEMBER) mealStatus = meals.myStatus()
         summary = meals.summary()
     }
 
@@ -626,8 +671,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         val start = summary?.monthStart ?: return
         expenses = meals.listExpenses(start, Dates.endOfMonth(start))
         guestMeals = meals.listGuestMeals(start)
-        val p = profile
-        if (p != null && p.role != Role.MEMBER && members.isEmpty()) members = admin.listMembers()
+        if (adminUi && members.isEmpty()) members = admin.listMembers()
     }
 
     fun loadExpenses() {
@@ -734,7 +778,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     private val splitIdem = Idem()
 
     private suspend fun refreshLedger() {
-        if (profile?.role != Role.MEMBER && ledgerMemberId == null) {
+        if (uiRole != Role.MEMBER && ledgerMemberId == null) {
             ledger = null
             return
         }
@@ -744,7 +788,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     private suspend fun refreshMyLedger() {
-        if (profile?.role != Role.MEMBER) return
+        if (uiRole != Role.MEMBER) return
         myLedger = ledgerRepo.ledger(null, null, "MESS")
         myUtilLedger = ledgerRepo.ledger(null, null, "UTILITY")
     }
@@ -754,7 +798,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         payments = ledgerRepo.listPayments(activeBook)
         refreshLedger()
         refreshMyLedger()
-        if (members.isEmpty() && profile?.role != Role.MEMBER) members = admin.listMembers()
+        if (members.isEmpty() && uiRole != Role.MEMBER) members = admin.listMembers()
     }
 
     fun openBills(book: String = "MESS") {
@@ -984,7 +1028,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                     notifications = notifs.list(50)
                     popupQueue = notifs.popups()
                     managerRoles = mgrRepo.myRoles()
-                    if (profile?.role == Role.MEMBER) {
+                    if (uiRole == Role.MEMBER) {
                         dueStatus = dueRepo.myStatus()
                         myDuties = dutyRepo.myDuties()
                     }
@@ -1245,7 +1289,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     fun loadDue() {
         launchSafe {
-            if (profile?.role == Role.MEMBER) dueStatus = dueRepo.myStatus() else dueBoard = dueRepo.board()
+            if (uiRole == Role.MEMBER) dueStatus = dueRepo.myStatus() else dueBoard = dueRepo.board()
         }
     }
 
@@ -1277,7 +1321,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun loadDuties() {
         launchSafe {
             roster = dutyRepo.roster()
-            if (profile?.role == Role.MEMBER) {
+            if (uiRole == Role.MEMBER) {
                 myDuties = dutyRepo.myDuties()
             } else {
                 adminDuties = dutyRepo.adminDuties()
@@ -1288,7 +1332,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     private suspend fun refreshDuties() {
         roster = dutyRepo.roster()
-        if (profile?.role == Role.MEMBER) myDuties = dutyRepo.myDuties() else adminDuties = dutyRepo.adminDuties()
+        if (uiRole == Role.MEMBER) myDuties = dutyRepo.myDuties() else adminDuties = dutyRepo.adminDuties()
     }
 
     fun showHistory(id: String) {
@@ -1381,7 +1425,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun loadRotation() {
         launchSafe {
             rotation = dutyRepo.rotation()
-            if (profile?.role == Role.MAIN_ADMIN && members.isEmpty()) members = admin.listMembers()
+            if (uiRole == Role.MAIN_ADMIN && members.isEmpty()) members = admin.listMembers()
         }
     }
 
@@ -1417,7 +1461,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         val s = riceRepo.riceSummary(riceMonth.ifEmpty { null })
         riceSummary = s
         if (riceMonth.isEmpty()) riceMonth = s.monthStart
-        val target = riceMember ?: if (profile?.role == Role.MEMBER) profile?.id else null
+        val target = riceMember ?: if (uiRole == Role.MEMBER) profile?.id else null
         memberRice = if (target != null) riceRepo.memberRice(if (target == profile?.id) null else target, riceMonth) else null
     }
 
@@ -1498,7 +1542,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     private suspend fun refreshFines() {
-        if (profile?.role == Role.MEMBER) {
+        if (uiRole == Role.MEMBER) {
             myFines = riceRepo.myFines()
         } else {
             adminFines = riceRepo.adminFines()
@@ -1558,7 +1602,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun ensureMembersLoaded() {
-        if (members.isNotEmpty() || profile?.role == Role.MEMBER) return
+        if (members.isNotEmpty() || uiRole == Role.MEMBER) return
         viewModelScope.launch {
             try {
                 members = admin.listMembers()
@@ -1786,7 +1830,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     fun loadFeedback() {
         launchSafe {
-            if (profile?.role == Role.MEMBER) {
+            if (uiRole == Role.MEMBER) {
                 val local = feedbackStore.load(uid())
                 val server = feedbackRepo.mine(local.map { sha256Hex(it.key) })
                 // Show what is known from the server; entries the server has not confirmed yet come from this phone.
@@ -1849,7 +1893,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun exportReport(kind: String, share: Boolean) {
-        if (profile?.role == Role.MEMBER) return
+        if (uiRole == Role.MEMBER) return
         val month = reportMonth.ifEmpty { Dates.monthStart(Dates.todayDhaka()) }
         launchSafe {
             toolsRepo.logReportExport(kind, month)

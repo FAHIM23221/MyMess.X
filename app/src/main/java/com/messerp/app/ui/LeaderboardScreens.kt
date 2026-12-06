@@ -21,7 +21,7 @@ private fun medal(rank: Int) = when (rank) { 1 -> "🥇"; 2 -> "🥈"; 3 -> "�
 
 @Composable
 fun LeaderboardScreen(vm: AppViewModel) {
-    val p = vm.profile ?: return
+    val p = vm.uiProfile ?: return
     LaunchedEffect(Unit) { vm.loadLeaderboard() }
     val lb = vm.leaderboardData
 

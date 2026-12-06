@@ -96,7 +96,10 @@ fun AppScaffold(
 
 @Composable
 fun HomeScreen(vm: AppViewModel) {
-    val p = vm.profile ?: return
+    val real = vm.profile ?: return
+    // Branch on the role this app may present: in the user app admin accounts
+    // see the member panel only; admin tools live in the Admin app.
+    val p = vm.uiProfile ?: return
     val title = when (p.role) {
         Role.MEMBER -> p.fullName
         Role.ADMIN -> tr("ম্যানেজার ড্যাশবোর্ড", "Manager dashboard")
@@ -112,14 +115,12 @@ fun HomeScreen(vm: AppViewModel) {
         when (p.role) {
             Role.MEMBER -> MemberContent(vm, p)
             Role.ADMIN -> AdminContent(vm, p, false)
-            // In the user app the main admin keeps the admin panel; the control
-            // center itself lives only in the separate Main Admin app.
-            Role.MAIN_ADMIN -> AdminContent(vm, p, vm.mainAdminApp)
+            Role.MAIN_ADMIN -> AdminContent(vm, p, true)
         }
-        if (p.role == Role.MAIN_ADMIN && !vm.mainAdminApp) {
+        if (real.role != Role.MEMBER && !vm.mainAdminApp) {
             Surface(color = MaterialTheme.colorScheme.primaryContainer, shape = RoundedCornerShape(12.dp)) {
                 Text(
-                    "মূল অ্যাডমিন প্যানেল (নিয়ন্ত্রণ কেন্দ্র, অডিট লগ, রোল বদল) আলাদা অ্যাপে পাওয়া যাবে: MyMess Main Admin।",
+                    "আপনি অ্যাডমিন অ্যাকাউন্টে আছেন। এই অ্যাপে সদস্য প্যানেলই দেখা যাবে; অ্যাডমিন প্যানেল আলাদা অ্যাপে পাওয়া যাবে: MyMess Admin।",
                     modifier = Modifier.padding(12.dp),
                     fontSize = 13.sp,
                     color = MaterialTheme.colorScheme.onPrimaryContainer
@@ -127,7 +128,7 @@ fun HomeScreen(vm: AppViewModel) {
             }
         }
         ManagerCard(vm)
-        MyInfoCard(vm, p)
+        MyInfoCard(vm, real)
     }
     vm.popupQueue.firstOrNull()?.let { n -> NoticePopup(n) { vm.dismissPopup(n.id) } }
 }
@@ -251,7 +252,10 @@ fun AccessDeniedScreen(vm: AppViewModel) {
         Spacer(Modifier.size(24.dp))
         Text("অ্যাক্সেস নেই", fontSize = 24.sp, fontWeight = FontWeight.Bold)
         Text(
-            "এই অ্যাপটি (MyMess Main Admin) শুধু মূল অ্যাডমিনের জন্য। আপনার অ্যাকাউন্টে মূল অ্যাডমিন অ্যাক্সেস নেই।",
+            if (vm.mainAdminApp)
+                "এই অ্যাপটি (MyMess Admin) শুধু অ্যাডমিনদের জন্য। আপনার অ্যাকাউন্টে অ্যাডমিন অ্যাক্সেস নেই।"
+            else
+                "এই অ্যাপে (MyMess) অ্যাডমিন অ্যাক্সেস নেই। অ্যাডমিন কাজের জন্য MyMess Admin অ্যাপ ব্যবহার করুন।",
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
         if (p != null) {
@@ -262,7 +266,10 @@ fun AccessDeniedScreen(vm: AppViewModel) {
             }
         }
         Text(
-            "মূল অ্যাডমিন আপনাকে অ্যাক্সেস দিলে নিচের রিফ্রেশ বোতাম চাপুন — প্যানেল সঙ্গে সঙ্গে খুলে যাবে। সাধারণ কাজের জন্য MyMess অ্যাপ ব্যবহার করুন।",
+            if (vm.mainAdminApp)
+                "মূল অ্যাডমিন আপনাকে অ্যাক্সেস দিলে নিচের রিফ্রেশ বোতাম চাপুন — প্যানেল সঙ্গে সঙ্গে খুলে যাবে। সাধারণ কাজের জন্য MyMess অ্যাপ ব্যবহার করুন।"
+            else
+                "রোল বদল হলে নিচের রিফ্রেশ বোতাম চাপুন — নতুন অবস্থা সঙ্গে সঙ্গে কার্যকর হবে।",
             fontSize = 13.sp,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
@@ -311,6 +318,7 @@ fun AdminContent(vm: AppViewModel, me: Profile, isMain: Boolean) {
     var pending by remember { mutableStateOf<Pending?>(null) }
     var resetFor by remember { mutableStateOf<Profile?>(null) }
     var editFor by remember { mutableStateOf<Profile?>(null) }
+    var transferFor by remember { mutableStateOf<Profile?>(null) }
     val active = vm.members.count { it.isActive }
 
     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -451,6 +459,11 @@ fun AdminContent(vm: AppViewModel, me: Profile, isMain: Boolean) {
                     }
                 }
             }
+            if (isMain && m.id != me.id && m.role != Role.MAIN_ADMIN && m.isActive) {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedButton(onClick = { transferFor = m }) { Text("মূল অ্যাডমিন হস্তান্তর") }
+                }
+            }
         }
     }
 
@@ -476,6 +489,27 @@ fun AdminContent(vm: AppViewModel, me: Profile, isMain: Boolean) {
                 }) { Text("নিশ্চিত করুন") }
             },
             dismissButton = { TextButton(onClick = { pending = null }) { Text("বাতিল") } }
+        )
+    }
+
+    transferFor?.let { t ->
+        var reason by rememberSaveable { mutableStateOf("") }
+        AlertDialog(
+            onDismissRequest = { transferFor = null },
+            title = { Text("মূল অ্যাডমিন হস্তান্তর") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("${t.fullName}-কে মূল অ্যাডমিনের দায়িত্ব দিচ্ছেন। এরপর আপনি অ্যাডমিন হয়ে যাবেন এবং মূল অ্যাডমিন প্যানেল শুধু তিনিই পাবেন। এটি অডিট লগে যাবে।")
+                    OutlinedTextField(value = reason, onValueChange = { reason = it }, label = { Text("কারণ") })
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    vm.transferMainAdmin(t, reason)
+                    transferFor = null
+                }) { Text("হস্তান্তর করুন") }
+            },
+            dismissButton = { TextButton(onClick = { transferFor = null }) { Text("বাতিল") } }
         )
     }
 }

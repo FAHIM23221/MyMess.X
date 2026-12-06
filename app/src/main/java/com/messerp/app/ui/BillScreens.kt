@@ -159,7 +159,7 @@ fun BillsScreen(vm: AppViewModel) {
 
 @Composable
 fun FinanceScreen(vm: AppViewModel) {
-    val p = vm.profile ?: return
+    val p = vm.uiProfile ?: return
     val book = vm.activeBook
     val utility = book == "UTILITY"
     val isAdmin = p.role != Role.MEMBER

@@ -18,6 +18,7 @@ class AdminRepository(private val auth: AuthRepository) {
             msg.contains("reason_required") -> "কারণ লিখুন (কমপক্ষে ৩ অক্ষর)।"
             msg.contains("not_found") -> "সদস্য পাওয়া যায়নি।"
             msg.contains("clear_balance_first") -> "আগে সদস্যের বাকি বা অগ্রিম শূন্য করুন, তারপর অ্যাডমিন করুন।"
+            msg.contains("target_not_active") -> "যাকে দায়িত্ব দেবেন তিনি সক্রিয় সদস্য নন।"
             msg.contains("main_admin_protected") -> "মূল অ্যাডমিনকে বদলানো যায় না।"
             else -> "কাজটি সম্পন্ন হয়নি।"
         }
@@ -41,6 +42,13 @@ class AdminRepository(private val auth: AuthRepository) {
     suspend fun setRole(target: String, role: Role, reason: String) {
         val body = JSONObject().put("p_target", target).put("p_role", role.name).put("p_reason", reason).toString()
         val res = call("POST", "/rest/v1/rpc/set_member_role", body)
+        if (res.code !in 200..299) fail(res)
+    }
+
+    /** Hands the MAIN_ADMIN role to another active member; the caller becomes ADMIN. */
+    suspend fun transferMainAdmin(target: String, reason: String) {
+        val body = JSONObject().put("p_target", target).put("p_reason", reason).toString()
+        val res = call("POST", "/rest/v1/rpc/transfer_main_admin", body)
         if (res.code !in 200..299) fail(res)
     }
 

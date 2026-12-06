@@ -28,7 +28,7 @@ import com.messerp.app.data.Role
 
 @Composable
 private fun RentPolicyCard(vm: AppViewModel) {
-    val p = vm.profile ?: return
+    val p = vm.uiProfile ?: return
     if (p.role != Role.MAIN_ADMIN) return
     var text by rememberSaveable(vm.rentDailyMinor) { mutableStateOf(if (vm.rentDailyMinor > 0) Money.format(vm.rentDailyMinor).removePrefix("৳ ") else "") }
     var dialog by rememberSaveable { mutableStateOf(false) }
@@ -51,14 +51,14 @@ private fun RentPolicyCard(vm: AppViewModel) {
 /** Finance screen: a per-member button to post this month's prorated rent. */
 @Composable
 fun ProratedRentButton(vm: AppViewModel, memberId: String, month: String) {
-    val p = vm.profile ?: return
+    val p = vm.uiProfile ?: return
     if (p.role == Role.MEMBER) return
     OutlinedButton(onClick = { vm.addProratedRent(memberId, month) }, enabled = !vm.busy) { Text("আনুপাতিক ভাড়া বসান") }
 }
 
 @Composable
 fun DepartureScreen(vm: AppViewModel) {
-    val p = vm.profile ?: return
+    val p = vm.uiProfile ?: return
     if (p.role != Role.MAIN_ADMIN) return
     var pickMember by rememberSaveable { mutableStateOf("") }
     var leaveDate by rememberSaveable { mutableStateOf(Dates.todayDhaka()) }

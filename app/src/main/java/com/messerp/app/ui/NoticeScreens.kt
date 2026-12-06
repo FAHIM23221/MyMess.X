@@ -77,7 +77,7 @@ fun NoticePopup(n: AppNotification, onDismiss: () -> Unit) {
 
 @Composable
 fun NotificationsScreen(vm: AppViewModel) {
-    val p = vm.profile ?: return
+    val p = vm.uiProfile ?: return
     val isAdmin = p.role != Role.MEMBER
     val context = LocalContext.current
     val deptOptions = buildList {

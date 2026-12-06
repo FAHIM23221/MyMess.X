@@ -100,7 +100,7 @@ fun ManagerCard(vm: AppViewModel) {
 
 @Composable
 fun DutyScreen(vm: AppViewModel) {
-    val p = vm.profile ?: return
+    val p = vm.uiProfile ?: return
     val isMember = p.role == Role.MEMBER
     val today = vm.rotation?.today ?: Dates.todayDhaka()
     var type by rememberSaveable(vm.formVersion) { mutableStateOf("MARKET") }
@@ -249,7 +249,7 @@ fun DutyScreen(vm: AppViewModel) {
 
 @Composable
 fun RotationScreen(vm: AppViewModel) {
-    val p = vm.profile ?: return
+    val p = vm.uiProfile ?: return
     val isMain = p.role == Role.MAIN_ADMIN
     val rot = vm.rotation
     val today = rot?.today ?: Dates.todayDhaka()

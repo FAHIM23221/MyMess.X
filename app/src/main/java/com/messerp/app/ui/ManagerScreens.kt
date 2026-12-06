@@ -27,7 +27,7 @@ private fun typeLabel(t: String) = if (t == "MEAL") "মিল ম্যান�
 /** Main Admin only: give or take back manager duties and notice permissions. */
 @Composable
 fun ManagersScreen(vm: AppViewModel) {
-    val p = vm.profile ?: return
+    val p = vm.uiProfile ?: return
     if (p.role != Role.MAIN_ADMIN) return
     var user by rememberSaveable { mutableStateOf("") }
     var type by rememberSaveable { mutableStateOf("MEAL") }

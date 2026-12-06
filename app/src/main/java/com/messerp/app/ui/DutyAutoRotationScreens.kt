@@ -25,7 +25,7 @@ import com.messerp.app.data.Role
 
 @Composable
 fun DutyAutoRotationScreen(vm: AppViewModel) {
-    val p = vm.profile ?: return
+    val p = vm.uiProfile ?: return
     if (p.role != Role.MAIN_ADMIN) return
     var type by rememberSaveable { mutableStateOf("MARKET") }
     val order = remember { mutableStateListOf<String>() }

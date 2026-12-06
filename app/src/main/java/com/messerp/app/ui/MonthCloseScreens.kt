@@ -42,7 +42,7 @@ private fun blockerText(b: String?) = when (b) {
 
 @Composable
 fun MonthCloseScreen(vm: AppViewModel) {
-    val p = vm.profile ?: return
+    val p = vm.uiProfile ?: return
     if (p.role != Role.MAIN_ADMIN) return
     var closeFor by remember { mutableStateOf<MonthRow?>(null) }
     var closeNote by rememberSaveable { mutableStateOf("") }

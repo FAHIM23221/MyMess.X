@@ -36,7 +36,7 @@ private fun plainTaka(minor: Long): String =
 
 @Composable
 fun DueScreen(vm: AppViewModel) {
-    val p = vm.profile ?: return
+    val p = vm.uiProfile ?: return
     LaunchedEffect(Unit) { vm.loadDue() }
     if (p.role == Role.MEMBER) MemberDueView(vm) else AdminDueView(vm, p.role == Role.MAIN_ADMIN)
 }

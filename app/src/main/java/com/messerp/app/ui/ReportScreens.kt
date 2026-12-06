@@ -29,7 +29,7 @@ private fun ReportCard(vm: AppViewModel, kind: String, title: String, detail: St
 
 @Composable
 fun ReportScreen(vm: AppViewModel) {
-    val p = vm.profile ?: return
+    val p = vm.uiProfile ?: return
     if (p.role == Role.MEMBER) return
     AppScaffold(vm, 0, "রিপোর্ট ও CSV", "অ্যাডমিন") {
         MessageText(vm)

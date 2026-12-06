@@ -58,7 +58,7 @@ fun OfflineBanner() {
 
 @Composable
 fun ChatListScreen(vm: AppViewModel) {
-    val p = vm.profile ?: return
+    val p = vm.uiProfile ?: return
     val isAdmin = p.role != Role.MEMBER
     LaunchedEffect(Unit) {
         vm.loadConversations()
@@ -148,7 +148,7 @@ private fun Bubble(vm: AppViewModel, conv: Conversation, m: ChatMessage, onClick
 @Composable
 fun ChatScreen(vm: AppViewModel) {
     val conv = vm.currentConv ?: return
-    val p = vm.profile ?: return
+    val p = vm.uiProfile ?: return
     val isAdmin = p.role != Role.MEMBER
     val listState = rememberLazyListState()
     var input by rememberSaveable { mutableStateOf("") }

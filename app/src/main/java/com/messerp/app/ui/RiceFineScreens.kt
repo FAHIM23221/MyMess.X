@@ -46,7 +46,7 @@ fun fineStatusLabel(s: String) = when (s) {
 
 @Composable
 fun RiceScreen(vm: AppViewModel) {
-    val p = vm.profile ?: return
+    val p = vm.uiProfile ?: return
     val isAdmin = p.role != Role.MEMBER
     val isMain = p.role == Role.MAIN_ADMIN
     val canManage = isAdmin || vm.isMealMgr
@@ -213,7 +213,7 @@ fun RiceScreen(vm: AppViewModel) {
 
 @Composable
 fun FinesScreen(vm: AppViewModel) {
-    val p = vm.profile ?: return
+    val p = vm.uiProfile ?: return
     val isAdmin = p.role != Role.MEMBER
     val today = Dates.todayDhaka()
     var member by rememberSaveable(vm.formVersion) { mutableStateOf("") }

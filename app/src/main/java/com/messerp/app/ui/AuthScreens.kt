@@ -1,6 +1,5 @@
 package com.messerp.app.ui
 
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
@@ -20,7 +19,6 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -125,13 +123,12 @@ fun SplashScreen(vm: AppViewModel) {
 fun LoginScreen(vm: AppViewModel, adminMode: Boolean) {
     var phone by rememberSaveable { mutableStateOf("") }
     var password by rememberSaveable { mutableStateOf("") }
-    var taps by remember { mutableIntStateOf(0) }
 
     AuthColumn {
         Spacer(Modifier.height(24.dp))
         LogoMark()
         Text(
-            if (vm.mainAdminApp) tr("মূল অ্যাডমিন লগইন", "Main admin login") else if (adminMode) tr("অ্যাডমিন লগইন", "Admin login") else tr("স্মার্ট ট্রান্সপারেন্ট\nমেস", "Smart Transparent\nMess"),
+            if (vm.mainAdminApp) tr("অ্যাডমিন লগইন", "Admin login") else if (adminMode) tr("অ্যাডমিন লগইন", "Admin login") else tr("স্মার্ট ট্রান্সপারেন্ট\nমেস", "Smart Transparent\nMess"),
             fontSize = 26.sp,
             fontWeight = FontWeight.Bold,
             lineHeight = 32.sp
@@ -164,6 +161,8 @@ fun LoginScreen(vm: AppViewModel, adminMode: Boolean) {
             if (!vm.mainAdminApp) {
                 SecondaryButton(tr("ইনভাইট কোড দিয়ে যোগ দিন", "Join with an invite code")) { vm.go(Screen.Register) }
             }
+            // No hidden admin entry in the user app: admin access lives only
+            // in the separate Admin app.
             Text(
                 tr("অ্যাপ সংস্করণ ${BuildConfig.VERSION_NAME}", "App version ${BuildConfig.VERSION_NAME}"),
                 fontSize = 12.sp,
@@ -171,13 +170,6 @@ fun LoginScreen(vm: AppViewModel, adminMode: Boolean) {
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(top = 24.dp)
-                    .clickable {
-                        taps++
-                        if (taps >= 7 && !vm.mainAdminApp) {
-                            taps = 0
-                            vm.go(Screen.AdminLogin)
-                        }
-                    }
             )
         }
     }

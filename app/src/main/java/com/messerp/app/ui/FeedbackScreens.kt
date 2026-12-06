@@ -47,7 +47,7 @@ private fun fbStatus(s: String) = when (s) {
 
 @Composable
 fun FeedbackScreen(vm: AppViewModel) {
-    val p = vm.profile ?: return
+    val p = vm.uiProfile ?: return
     LaunchedEffect(Unit) { vm.loadFeedback() }
     if (p.role == Role.MEMBER) MemberFeedback(vm) else AdminFeedbackView(vm)
 }

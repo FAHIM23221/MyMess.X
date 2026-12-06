@@ -29,8 +29,8 @@ android {
         applicationId = "com.messerp.app"
         minSdk = 24
         targetSdk = 34
-        versionCode = 3
-        versionName = "0.2.0"
+        versionCode = 4
+        versionName = "0.2.1"
 
         buildConfigField("String", "SUPABASE_URL", "\"${supabaseValue("SUPABASE_URL")}\"")
         buildConfigField("String", "SUPABASE_ANON_KEY", "\"${supabaseValue("SUPABASE_ANON_KEY")}\"")
@@ -50,7 +50,7 @@ android {
             dimension = "app"
             applicationId = "com.messerp.mainadmin"
             buildConfigField("String", "APP_MODE", "\"mainadmin\"")
-            resValue("string", "app_name", "MyMess Main Admin")
+            resValue("string", "app_name", "MyMess Admin")
         }
     }
     buildFeatures {
@@ -74,7 +74,7 @@ val copyFlavorApks = tasks.register<Copy>("copyFlavorApks") {
     }
     from(layout.buildDirectory.dir("outputs/apk/mainadmin/debug")) {
         include("*.apk")
-        rename { "MyMess-mainadmin.apk" }
+        rename { "MyMess-admin.apk" }
     }
     into(layout.buildDirectory.dir("outputs/apk/debug"))
 }
