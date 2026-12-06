@@ -29,8 +29,8 @@ android {
         applicationId = "com.messerp.app"
         minSdk = 24
         targetSdk = 34
-        versionCode = 4
-        versionName = "0.2.1"
+        versionCode = 6
+        versionName = "0.3.0"
 
         buildConfigField("String", "SUPABASE_URL", "\"${supabaseValue("SUPABASE_URL")}\"")
         buildConfigField("String", "SUPABASE_ANON_KEY", "\"${supabaseValue("SUPABASE_ANON_KEY")}\"")
@@ -52,6 +52,12 @@ android {
             buildConfigField("String", "APP_MODE", "\"mainadmin\"")
             resValue("string", "app_name", "MyMess Admin")
         }
+        create("developer") {
+            dimension = "app"
+            applicationId = "com.messerp.developer"
+            buildConfigField("String", "APP_MODE", "\"developer\"")
+            resValue("string", "app_name", "MyMess Developer")
+        }
     }
     buildFeatures {
         compose = true
@@ -67,7 +73,7 @@ android {
 // CI uploads app/build/outputs/apk/debug/*.apk, so copy both flavor APKs there
 // with clear names after every debug assemble.
 val copyFlavorApks = tasks.register<Copy>("copyFlavorApks") {
-    dependsOn("assembleUserDebug", "assembleMainadminDebug")
+    dependsOn("assembleUserDebug", "assembleMainadminDebug", "assembleDeveloperDebug")
     from(layout.buildDirectory.dir("outputs/apk/user/debug")) {
         include("*.apk")
         rename { "MyMess-user.apk" }
@@ -75,6 +81,10 @@ val copyFlavorApks = tasks.register<Copy>("copyFlavorApks") {
     from(layout.buildDirectory.dir("outputs/apk/mainadmin/debug")) {
         include("*.apk")
         rename { "MyMess-admin.apk" }
+    }
+    from(layout.buildDirectory.dir("outputs/apk/developer/debug")) {
+        include("*.apk")
+        rename { "MyMess-developer.apk" }
     }
     into(layout.buildDirectory.dir("outputs/apk/debug"))
 }

@@ -128,7 +128,7 @@ fun LoginScreen(vm: AppViewModel, adminMode: Boolean) {
         Spacer(Modifier.height(24.dp))
         LogoMark()
         Text(
-            if (vm.mainAdminApp) tr("অ্যাডমিন লগইন", "Admin login") else if (adminMode) tr("অ্যাডমিন লগইন", "Admin login") else tr("স্মার্ট ট্রান্সপারেন্ট\nমেস", "Smart Transparent\nMess"),
+            if (vm.developerApp) tr("ডেভেলপার লগইন", "Developer login") else if (vm.mainAdminApp) tr("অ্যাডমিন লগইন", "Admin login") else if (adminMode) tr("অ্যাডমিন লগইন", "Admin login") else tr("স্মার্ট ট্রান্সপারেন্ট\nমেস", "Smart Transparent\nMess"),
             fontSize = 26.sp,
             fontWeight = FontWeight.Bold,
             lineHeight = 32.sp
@@ -158,7 +158,7 @@ fun LoginScreen(vm: AppViewModel, adminMode: Boolean) {
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.fillMaxWidth()
             )
-            if (!vm.mainAdminApp) {
+            if (!vm.mainAdminApp && !vm.developerApp) {
                 SecondaryButton(tr("ইনভাইট কোড দিয়ে যোগ দিন", "Join with an invite code")) { vm.go(Screen.Register) }
             }
             // No hidden admin entry in the user app: admin access lives only

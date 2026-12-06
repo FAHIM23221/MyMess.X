@@ -28,7 +28,7 @@ private fun typeLabel(t: String) = if (t == "MEAL") "মিল ম্যান�
 @Composable
 fun ManagersScreen(vm: AppViewModel) {
     val p = vm.uiProfile ?: return
-    if (p.role != Role.MAIN_ADMIN) return
+    if (p.role != Role.MAIN_ADMIN && p.role != Role.DEVELOPER) return
     var user by rememberSaveable { mutableStateOf("") }
     var type by rememberSaveable { mutableStateOf("MEAL") }
     var general by rememberSaveable { mutableStateOf(false) }

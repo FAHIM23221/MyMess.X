@@ -30,6 +30,7 @@ class AdminToolsRepository(private val auth: AuthRepository) {
             msg.contains("invalid_password") -> "পাসওয়ার্ড ৮ থেকে ৭২ অক্ষরের হতে হবে।"
             msg.contains("reason_required") -> "কারণ লিখুন (কমপক্ষে ৩ অক্ষর)।"
             msg.contains("forbidden") -> "এই কাজের অনুমতি আপনার নেই। অ্যাডমিনের পাসওয়ার্ড শুধু মূল অ্যাডমিন রিসেট করতে পারেন।"
+            msg.contains("feature_disabled") -> "রিপোর্ট এখন বন্ধ আছে।"
             msg.contains("not_found") -> "সদস্য পাওয়া যায়নি।"
             else -> "কাজটি সম্পন্ন হয়নি। তথ্য যাচাই করে আবার চেষ্টা করুন।"
         }

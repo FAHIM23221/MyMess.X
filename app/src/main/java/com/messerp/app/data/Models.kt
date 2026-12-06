@@ -2,7 +2,7 @@ package com.messerp.app.data
 
 import org.json.JSONObject
 
-enum class Role { MEMBER, ADMIN, MAIN_ADMIN }
+enum class Role { MEMBER, ADMIN, MAIN_ADMIN, DEVELOPER }
 
 data class Profile(
     val id: String,

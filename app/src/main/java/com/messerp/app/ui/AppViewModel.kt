@@ -78,6 +78,8 @@ import com.messerp.app.data.PaymentRow
 import com.messerp.app.data.ScheduledNotice
 import com.messerp.app.data.ReportCsv
 import com.messerp.app.data.RiceFineRepository
+import com.messerp.app.data.RiceEntry
+import com.messerp.app.data.RiceMember
 import com.messerp.app.data.RiceSummary
 import com.messerp.app.data.Weight
 import com.messerp.app.data.Rotation
@@ -129,7 +131,26 @@ sealed interface Screen {
     data object LeaderboardPage : Screen
     data object ChangePasswordPage : Screen
     data object AccessDenied : Screen
+    data object Maintenance : Screen
+    data object UpdateRequired : Screen
 }
+
+/** Developer-controlled app settings, loaded from the server on entry. */
+data class AppSettingsState(
+    val maintenance: Boolean = false,
+    val maintenanceMessage: String = "",
+    val featureChat: Boolean = true,
+    val featureFeedback: Boolean = true,
+    val featureReports: Boolean = true,
+    val featureNotices: Boolean = true,
+    val supportWhatsapp: String = "",
+    val supportEmail: String = "",
+    val minVersionUser: Int = 0,
+    val minVersionAdmin: Int = 0,
+    val updateUrl: String = "",
+    val announcementText: String = "",
+    val announcementEnabled: Boolean = false
+)
 
 class AppViewModel(app: Application) : AndroidViewModel(app) {
     private val auth = AuthRepository(SessionStore(app))
@@ -188,6 +209,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     var members by mutableStateOf<List<Profile>>(emptyList())
         private set
     var leaderboard by mutableStateOf(false)
+    var appSettings by mutableStateOf(AppSettingsState())
+    var developerStats by mutableStateOf<org.json.JSONObject?>(null)
         private set
     var lastInvite by mutableStateOf<String?>(null)
         private set
@@ -234,6 +257,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     var activeBook by mutableStateOf("MESS")
         private set
     var transparency by mutableStateOf<Transparency?>(null)
+    var tpRice by mutableStateOf<RiceSummary?>(null)
         private set
     var cashBook by mutableStateOf<CashBook?>(null)
         private set
@@ -336,16 +360,19 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     /** True in the separate Admin app; false in the member/manager (user) app. */
     val mainAdminApp: Boolean get() = BuildConfig.APP_MODE == "mainadmin"
 
+    /** True in the Developer app (DEVELOPER role only). */
+    val developerApp: Boolean get() = BuildConfig.APP_MODE == "developer"
+
     /**
      * Admin tools exist only in the Admin app. In the user app an ADMIN or
      * MAIN_ADMIN account is shown the member panel only (they are mess members
      * too), so every screen and data load branches on [uiRole], never on the
      * raw server role. The server still enforces the real role per request.
      */
-    val adminUi: Boolean get() = mainAdminApp && uiRole?.let { it != Role.MEMBER } == true
+    val adminUi: Boolean get() = (mainAdminApp || developerApp) && uiRole?.let { it != Role.MEMBER } == true
 
     /** Profile as this app may present it: member view in the user app. */
-    val uiProfile: Profile? get() = profile?.let { if (mainAdminApp) it else it.copy(role = Role.MEMBER) }
+    val uiProfile: Profile? get() = profile?.let { if (mainAdminApp || developerApp) it else it.copy(role = Role.MEMBER) }
 
     val uiRole: Role? get() = uiProfile?.role
 
@@ -369,15 +396,27 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun go(target: Screen) {
-        if (target in mainAdminOnlyScreens && uiRole != Role.MAIN_ADMIN) {
+        if (target in mainAdminOnlyScreens && uiRole != Role.MAIN_ADMIN && uiRole != Role.DEVELOPER) {
             note(
-                if (!mainAdminApp) "অ্যাডমিন প্যানেল আলাদা অ্যাপে (MyMess Admin) পাওয়া যাবে।"
+                if (!mainAdminApp && !developerApp) "অ্যাডমিন প্যানেল আলাদা অ্যাপে (MyMess Admin) পাওয়া যাবে।"
                 else "এই প্যানেল শুধু মূল অ্যাডমিনের জন্য।"
             )
             return
         }
         if (target in adminOnlyScreens && !adminUi) {
             note("অ্যাডমিন প্যানেল আলাদা অ্যাপে (MyMess Admin) পাওয়া যাবে।")
+            return
+        }
+        if ((target == Screen.ChatListPage || target == Screen.ChatPage) && !appSettings.featureChat && uiRole != Role.DEVELOPER) {
+            note("চ্যাট এখন বন্ধ আছে।")
+            return
+        }
+        if (target == Screen.FeedbackPage && !appSettings.featureFeedback && uiRole != Role.DEVELOPER) {
+            note("পরামর্শ ও অভিযোগ এখন বন্ধ আছে।")
+            return
+        }
+        if (target == Screen.ReportPage && !appSettings.featureReports && uiRole != Role.DEVELOPER) {
+            note("রিপোর্ট এখন বন্ধ আছে।")
             return
         }
         if (target != Screen.ChatPage) stopChatLoop()
@@ -449,20 +488,95 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    private suspend fun loadAppSettings() {
+        try {
+            val s = admin.appSettingsRaw()
+            appSettings = AppSettingsState(
+                maintenance = s.optBoolean("maintenance_enabled", false),
+                maintenanceMessage = s.optString("maintenance_message", ""),
+                featureChat = s.optBoolean("feature_chat", true),
+                featureFeedback = s.optBoolean("feature_feedback", true),
+                featureReports = s.optBoolean("feature_reports", true),
+                featureNotices = s.optBoolean("feature_notices", true),
+                supportWhatsapp = s.optString("support_whatsapp", ""),
+                supportEmail = s.optString("support_email", ""),
+                minVersionUser = s.optInt("min_version_user", 0),
+                minVersionAdmin = s.optInt("min_version_admin", 0),
+                updateUrl = s.optString("update_url", ""),
+                announcementText = s.optString("announcement_text", ""),
+                announcementEnabled = s.optBoolean("announcement_enabled", false)
+            )
+        } catch (e: Exception) {
+            // Settings load again on the next entry; defaults keep the app usable.
+        }
+    }
+
+    // ---------- Developer panel ----------
+    fun updateDeveloperSettings(settings: org.json.JSONObject) {
+        launchSafe {
+            admin.updateDeveloperSettings(settings)
+            loadAppSettings()
+            note("সংরক্ষিত হয়েছে।")
+        }
+    }
+
+    fun loadDeveloperStats() {
+        launchSafe {
+            developerStats = admin.developerStats()
+        }
+    }
+
+    fun appointMainAdmin(target: Profile, reason: String) {
+        if (reason.trim().length < 3) return error("কারণ লিখুন (কমপক্ষে ৩ অক্ষর)।")
+        launchSafe {
+            admin.appointMainAdmin(target.id, reason.trim())
+            members = admin.listMembers()
+            note("${target.fullName} এখন মূল অ্যাডমিন।")
+        }
+    }
+
+    fun setDeveloperRole(target: Profile, grant: Boolean, reason: String) {
+        if (reason.trim().length < 3) return error("কারণ লিখুন (কমপক্ষে ৩ অক্ষর)।")
+        launchSafe {
+            admin.setDeveloper(target.id, grant, reason.trim())
+            members = admin.listMembers()
+            note(if (grant) "${target.fullName} এখন ডেভেলপার।" else "${target.fullName}-এর ডেভেলপার অ্যাক্সেস সরানো হয়েছে।")
+        }
+    }
+
     private suspend fun enter(p: Profile) {
         profile = p
-        // The Admin app opens only for ADMIN and MAIN_ADMIN. Access comes from the
-        // server-side role, so granting or revoking it takes effect on the next
-        // app open or refresh (restore() re-reads the profile from the server).
+        // The Developer app opens only for the DEVELOPER role.
+        if (developerApp && p.role != Role.DEVELOPER) {
+            screen = Screen.AccessDenied
+            return
+        }
+        // The Admin app opens only for ADMIN, MAIN_ADMIN and DEVELOPER. Access comes
+        // from the server-side role, so granting or revoking it takes effect on the
+        // next app open or refresh (restore() re-reads the profile from the server).
         if (mainAdminApp && p.role == Role.MEMBER) {
             screen = Screen.AccessDenied
             return
         }
         // The user app never grants admin access: admin accounts get the member
         // panel (or, with blockAdminLoginInUserApp, no entry at all).
-        if (!mainAdminApp && blockAdminLoginInUserApp && p.role != Role.MEMBER) {
+        if (!mainAdminApp && !developerApp && blockAdminLoginInUserApp && p.role != Role.MEMBER) {
             screen = Screen.AccessDenied
             return
+        }
+        loadAppSettings()
+        // Developer-set gates: force update first, then maintenance. The
+        // Developer app and DEVELOPER accounts are exempt from both.
+        if (!developerApp && p.role != Role.DEVELOPER) {
+            val minVersion = if (mainAdminApp) appSettings.minVersionAdmin else appSettings.minVersionUser
+            if (BuildConfig.VERSION_CODE < minVersion) {
+                screen = Screen.UpdateRequired
+                return
+            }
+            if (appSettings.maintenance) {
+                screen = Screen.Maintenance
+                return
+            }
         }
         screen = Screen.Home
         startNotifications()
@@ -516,7 +630,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     private suspend fun loadAdminData(p: Profile) {
         members = admin.listMembers()
-        if (p.role == Role.MAIN_ADMIN) leaderboard = admin.leaderboardEnabled()
+        if ((p.role == Role.MAIN_ADMIN || p.role == Role.DEVELOPER)) leaderboard = admin.leaderboardEnabled()
     }
 
     fun login(phoneRaw: String, password: String, requireAdmin: Boolean) {
@@ -1272,6 +1386,13 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             val t = tpRepo.transparency(tpBook, tpMonth.ifEmpty { null })
             transparency = t
             if (tpMonth.isEmpty()) tpMonth = t.monthStart
+            tpRice = if (tpBook == "MESS") {
+                try {
+                    riceRepo.riceSummary(tpMonth)
+                } catch (e: Exception) {
+                    null
+                }
+            } else null
         }
     }
 
@@ -1425,7 +1546,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun loadRotation() {
         launchSafe {
             rotation = dutyRepo.rotation()
-            if (uiRole == Role.MAIN_ADMIN && members.isEmpty()) members = admin.listMembers()
+            if ((uiRole == Role.MAIN_ADMIN || uiRole == Role.DEVELOPER) && members.isEmpty()) members = admin.listMembers()
         }
     }
 
@@ -1894,6 +2015,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     fun exportReport(kind: String, share: Boolean) {
         if (uiRole == Role.MEMBER) return
+        if (kind == "AUDIT" && uiRole != Role.MAIN_ADMIN && uiRole != Role.DEVELOPER) return
         val month = reportMonth.ifEmpty { Dates.monthStart(Dates.todayDhaka()) }
         launchSafe {
             toolsRepo.logReportExport(kind, month)
@@ -1904,6 +2026,29 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 )
                 "CASH_MESS" -> Pair("cashbook-mess", ReportCsv.cashBook(tpRepo.cashBook("MESS", month), "মেস খাতা"))
                 "CASH_UTILITY" -> Pair("cashbook-utility", ReportCsv.cashBook(tpRepo.cashBook("UTILITY", month), "বিদ্যুৎ ও রাঁধুনি বিল"))
+                "DUTY" -> Pair("duty", ReportCsv.duty(dutyRepo.adminDutiesRange(month, Dates.endOfMonth(month))))
+                "MEAL_OFF" -> Pair("meal-offs", ReportCsv.mealOffs(meals.adminOffs(month)))
+                "RICE" -> {
+                    val summary = riceRepo.riceSummary(month)
+                    val rows = mutableListOf<Pair<RiceMember, RiceEntry>>()
+                    for (m in summary.members) {
+                        val detail = riceRepo.memberRice(m.id, month)
+                        for (e in detail.entries) rows.add(m to e)
+                    }
+                    Pair("rice-detail", ReportCsv.riceDetail(rows))
+                }
+                "AUDIT" -> {
+                    val rows = mutableListOf<AuditRow>()
+                    var before: Long? = null
+                    while (rows.size < 1000) {
+                        val page = toolsRepo.auditLogs(before, null, 100)
+                        if (page.isEmpty()) break
+                        rows.addAll(page)
+                        before = page.last().id
+                        if (page.size < 100) break
+                    }
+                    Pair("audit-log", ReportCsv.audit(rows))
+                }
                 else -> Pair("fines", ReportCsv.fines(riceRepo.adminFines()))
             }
             val file = "mess-" + pair.first + "-" + month.take(7) + ".csv"

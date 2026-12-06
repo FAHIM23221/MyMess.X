@@ -82,6 +82,7 @@ class FeedbackRepository(private val auth: AuthRepository) {
             msg.contains("invalid_body") -> "লেখা ১০ থেকে ১০০০ অক্ষরের হতে হবে।"
             msg.contains("reason_required") -> "এই অবস্থায় কারণ বা উত্তর লিখতে হবে।"
             msg.contains("forbidden") -> "এই কাজের অনুমতি আপনার নেই।"
+            msg.contains("feature_disabled") -> "পরামর্শ ও অভিযোগ এখন বন্ধ আছে।"
             msg.contains("not_found") -> "লেখাটি পাওয়া যায়নি বা আগেই সরানো হয়েছে।"
             else -> "কাজটি সম্পন্ন হয়নি।"
         }

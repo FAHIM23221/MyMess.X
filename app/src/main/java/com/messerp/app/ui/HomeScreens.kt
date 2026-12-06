@@ -53,6 +53,7 @@ private fun roleLabel(r: Role) = when (r) {
     Role.MEMBER -> "সদস্য"
     Role.ADMIN -> "অ্যাডমিন"
     Role.MAIN_ADMIN -> "মূল অ্যাডমিন"
+    Role.DEVELOPER -> "ডেভেলপার"
 }
 
 @Composable
@@ -104,20 +105,33 @@ fun HomeScreen(vm: AppViewModel) {
         Role.MEMBER -> p.fullName
         Role.ADMIN -> tr("ম্যানেজার ড্যাশবোর্ড", "Manager dashboard")
         Role.MAIN_ADMIN -> tr("নিয়ন্ত্রণ কেন্দ্র", "Control center")
+        Role.DEVELOPER -> tr("ডেভেলপার প্যানেল", "Developer panel")
     }
     val subtitle = when (p.role) {
         Role.MEMBER -> tr("আসসালামু আলাইকুম", "Welcome")
         Role.ADMIN -> tr("অ্যাডমিন প্যানেল", "Admin panel")
         Role.MAIN_ADMIN -> tr("মূল অ্যাডমিন", "Main admin")
+        Role.DEVELOPER -> tr("ডেভেলপার", "Developer")
     }
     AppScaffold(vm, 0, title, subtitle, headline = true) {
         MessageText(vm)
+        if (vm.appSettings.announcementEnabled && vm.appSettings.announcementText.isNotBlank()) {
+            Surface(color = MaterialTheme.colorScheme.primaryContainer, shape = RoundedCornerShape(12.dp)) {
+                Text(
+                    vm.appSettings.announcementText,
+                    modifier = Modifier.padding(12.dp),
+                    fontSize = 13.sp,
+                    color = MaterialTheme.colorScheme.onPrimaryContainer
+                )
+            }
+        }
         when (p.role) {
             Role.MEMBER -> MemberContent(vm, p)
             Role.ADMIN -> AdminContent(vm, p, false)
             Role.MAIN_ADMIN -> AdminContent(vm, p, true)
+            Role.DEVELOPER -> DeveloperContent(vm, p)
         }
-        if (real.role != Role.MEMBER && !vm.mainAdminApp) {
+        if (real.role != Role.MEMBER && !vm.mainAdminApp && !vm.developerApp) {
             Surface(color = MaterialTheme.colorScheme.primaryContainer, shape = RoundedCornerShape(12.dp)) {
                 Text(
                     "আপনি অ্যাডমিন অ্যাকাউন্টে আছেন। এই অ্যাপে সদস্য প্যানেলই দেখা যাবে; অ্যাডমিন প্যানেল আলাদা অ্যাপে পাওয়া যাবে: MyMess Admin।",
@@ -195,20 +209,21 @@ fun MemberContent(vm: AppViewModel, p: Profile) {
             StatusChip(tr("আজকের মিল: লোড হচ্ছে", "Today's meals: loading"))
         }
     }
-    TileGrid(
-        listOf(
-            Tile(tr("মিল অন/অফ", "Meal on/off"), Icons.Filled.Fastfood, true) { vm.go(Screen.Meal) },
-            Tile(tr("আমার ব্যালেন্স", "My balance"), Icons.Filled.AccountBalanceWallet, true) { vm.openBills() },
-            Tile(tr("চাল", "Rice"), Icons.Filled.Grain, true) { vm.openRice() },
-            Tile(tr("জরিমানা", "Fines"), Icons.Filled.Gavel, true) { vm.openFines() },
-            Tile(tr("লিডারবোর্ড", "Leaderboard"), Icons.Filled.EmojiEvents, true) { vm.openLeaderboard() },
-            Tile(tr("পরামর্শ ও অভিযোগ", "Suggestions & complaints"), Icons.Filled.Feedback, true) { vm.openFeedback() },
-            Tile(tr("স্বচ্ছতা ও ক্যাশ বুক", "Transparency & cash book"), Icons.Filled.Visibility, true) { vm.openTransparency("MESS") },
-            Tile(tr("পেমেন্ট ও রসিদ", "Payments & receipts"), Icons.Filled.Receipt, true) { vm.openBills() },
-            Tile(tr("বিদ্যুৎ ও রাঁধুনি বিল", "Electricity & chef bill"), Icons.Filled.Bolt, true) { vm.openBills("UTILITY") },
-            Tile(tr("ডিউটি", "Duties"), Icons.Filled.Assignment, true) { vm.openDuties() }
-        )
+    val memberTiles = mutableListOf(
+        Tile(tr("মিল অন/অফ", "Meal on/off"), Icons.Filled.Fastfood, true) { vm.go(Screen.Meal) },
+        Tile(tr("আমার ব্যালেন্স", "My balance"), Icons.Filled.AccountBalanceWallet, true) { vm.openBills() },
+        Tile(tr("চাল", "Rice"), Icons.Filled.Grain, true) { vm.openRice() },
+        Tile(tr("জরিমানা", "Fines"), Icons.Filled.Gavel, true) { vm.openFines() },
+        Tile(tr("লিডারবোর্ড", "Leaderboard"), Icons.Filled.EmojiEvents, true) { vm.openLeaderboard() }
     )
+    if (vm.appSettings.featureFeedback) {
+        memberTiles.add(Tile(tr("পরামর্শ ও অভিযোগ", "Suggestions & complaints"), Icons.Filled.Feedback, true) { vm.openFeedback() })
+    }
+    memberTiles.add(Tile(tr("স্বচ্ছতা ও ক্যাশ বুক", "Transparency & cash book"), Icons.Filled.Visibility, true) { vm.openTransparency("MESS") })
+    memberTiles.add(Tile(tr("পেমেন্ট ও রসিদ", "Payments & receipts"), Icons.Filled.Receipt, true) { vm.openBills() })
+    memberTiles.add(Tile(tr("বিদ্যুৎ ও রাঁধুনি বিল", "Electricity & chef bill"), Icons.Filled.Bolt, true) { vm.openBills("UTILITY") })
+    memberTiles.add(Tile(tr("ডিউটি", "Duties"), Icons.Filled.Assignment, true) { vm.openDuties() })
+    TileGrid(memberTiles)
     if (vm.isMealMgr || vm.isBillMgr || vm.canPublish) {
         SectionTitle(tr("ম্যানেজার প্যানেল", "Manager panel"))
         val mt = mutableListOf<Tile>()
@@ -218,7 +233,7 @@ fun MemberContent(vm: AppViewModel, p: Profile) {
             mt.add(Tile(tr("চাল জমা নিন", "Receive rice"), Icons.Filled.Grain, true) { vm.openRice() })
         }
         if (vm.isBillMgr) mt.add(Tile(tr("বিদ্যুৎ ও রাঁধুনি বিল ম্যানেজ", "Manage electricity & chef bill"), Icons.Filled.Bolt, true) { vm.openFinance("UTILITY") })
-        if (vm.canPublish) mt.add(Tile(tr("নোটিশ ও নোটিফিকেশন", "Notices & notifications"), Icons.Filled.Campaign, true) { vm.go(Screen.Notifications) })
+        if (vm.canPublish && vm.appSettings.featureNotices) mt.add(Tile(tr("নোটিশ ও নোটিফিকেশন", "Notices & notifications"), Icons.Filled.Campaign, true) { vm.go(Screen.Notifications) })
         TileGrid(mt)
     }
     val nextDuty = vm.myDuties.firstOrNull { it.status == "PENDING" }
@@ -252,10 +267,14 @@ fun AccessDeniedScreen(vm: AppViewModel) {
         Spacer(Modifier.size(24.dp))
         Text("অ্যাক্সেস নেই", fontSize = 24.sp, fontWeight = FontWeight.Bold)
         Text(
-            if (vm.mainAdminApp)
-                "এই অ্যাপটি (MyMess Admin) শুধু অ্যাডমিনদের জন্য। আপনার অ্যাকাউন্টে অ্যাডমিন অ্যাক্সেস নেই।"
-            else
-                "এই অ্যাপে (MyMess) অ্যাডমিন অ্যাক্সেস নেই। অ্যাডমিন কাজের জন্য MyMess Admin অ্যাপ ব্যবহার করুন।",
+            when {
+                vm.developerApp ->
+                    "এই অ্যাপটি (MyMess Developer) শুধু ডেভেলপারের জন্য। আপনার অ্যাকাউন্টে ডেভেলপার অ্যাক্সেস নেই।"
+                vm.mainAdminApp ->
+                    "এই অ্যাপটি (MyMess Admin) শুধু অ্যাডমিনদের জন্য। আপনার অ্যাকাউন্টে অ্যাডমিন অ্যাক্সেস নেই।"
+                else ->
+                    "এই অ্যাপে (MyMess) অ্যাডমিন অ্যাক্সেস নেই। অ্যাডমিন কাজের জন্য MyMess Admin অ্যাপ ব্যবহার করুন।"
+            },
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
         if (p != null) {
@@ -319,6 +338,8 @@ fun AdminContent(vm: AppViewModel, me: Profile, isMain: Boolean) {
     var resetFor by remember { mutableStateOf<Profile?>(null) }
     var editFor by remember { mutableStateOf<Profile?>(null) }
     var transferFor by remember { mutableStateOf<Profile?>(null) }
+    var appointFor by remember { mutableStateOf<Profile?>(null) }
+    var developerFor by remember { mutableStateOf<Pair<Profile, Boolean>?>(null) }
     val active = vm.members.count { it.isActive }
 
     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -353,11 +374,11 @@ fun AdminContent(vm: AppViewModel, me: Profile, isMain: Boolean) {
     tiles.add(Tile("চালের হিসাব", Icons.Filled.Grain, true) { vm.openRice() })
     tiles.add(Tile("লিডারবোর্ড", Icons.Filled.EmojiEvents, true) { vm.openLeaderboard() })
     tiles.add(Tile("জরিমানা", Icons.Filled.Gavel, true) { vm.openFines() })
-    tiles.add(Tile("পরামর্শ ও অভিযোগ", Icons.Filled.Feedback, true) { vm.openFeedback() })
-    tiles.add(Tile("রিপোর্ট ও CSV", Icons.Filled.Description, true) { vm.openReports() })
+    if (vm.appSettings.featureFeedback || vm.developerApp) tiles.add(Tile("পরামর্শ ও অভিযোগ", Icons.Filled.Feedback, true) { vm.openFeedback() })
+    if (vm.appSettings.featureReports || vm.developerApp) tiles.add(Tile("রিপোর্ট ও CSV", Icons.Filled.Description, true) { vm.openReports() })
     tiles.add(Tile("বাজার খরচ ও গেস্ট মিল", Icons.Filled.ShoppingCart, true) { vm.go(Screen.Expenses) })
     tiles.add(Tile("মিল ও রেট", Icons.Filled.RestaurantMenu, true) { vm.go(Screen.Meal) })
-    tiles.add(Tile("নোটিশ দিন", Icons.Filled.Campaign, true) { vm.go(Screen.Notifications) })
+    if (vm.appSettings.featureNotices || vm.developerApp) tiles.add(Tile("নোটিশ দিন", Icons.Filled.Campaign, true) { vm.go(Screen.Notifications) })
     TileGrid(tiles)
 
     Surface(color = MaterialTheme.colorScheme.primaryContainer, shape = RoundedCornerShape(12.dp)) {
@@ -434,15 +455,15 @@ fun AdminContent(vm: AppViewModel, me: Profile, isMain: Boolean) {
                     positive = m.isActive
                 )
             }
-            val canReset = m.id != me.id && m.role != Role.MAIN_ADMIN && (isMain || m.role == Role.MEMBER)
+            val canReset = m.id != me.id && m.role != Role.DEVELOPER && (m.role != Role.MAIN_ADMIN || vm.developerApp) && (isMain || m.role == Role.MEMBER)
             if (canReset || m.role == Role.MEMBER) {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     if (m.role == Role.MEMBER) OutlinedButton(onClick = { editFor = m }) { Text("রুম/সিট সম্পাদনা") }
                     if (canReset) OutlinedButton(onClick = { resetFor = m }) { Text("পাসওয়ার্ড রিসেট") }
                 }
             }
-            val canStatus = m.id != me.id && m.role != Role.MAIN_ADMIN && m.status != "DEPARTED" && (isMain || m.role == Role.MEMBER)
-            val canRole = isMain && m.id != me.id && m.role != Role.MAIN_ADMIN
+            val canStatus = m.id != me.id && m.role != Role.MAIN_ADMIN && m.role != Role.DEVELOPER && m.status != "DEPARTED" && (isMain || m.role == Role.MEMBER)
+            val canRole = isMain && m.id != me.id && m.role != Role.MAIN_ADMIN && m.role != Role.DEVELOPER
             if (canStatus || canRole) {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     if (canRole) {
@@ -459,9 +480,21 @@ fun AdminContent(vm: AppViewModel, me: Profile, isMain: Boolean) {
                     }
                 }
             }
-            if (isMain && m.id != me.id && m.role != Role.MAIN_ADMIN && m.isActive) {
+            if (me.role == Role.MAIN_ADMIN && m.id != me.id && m.role != Role.MAIN_ADMIN && m.role != Role.DEVELOPER && m.isActive) {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedButton(onClick = { transferFor = m }) { Text("মূল অ্যাডমিন হস্তান্তর") }
+                }
+            }
+            if (vm.developerApp && m.id != me.id && m.isActive) {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (m.role != Role.MAIN_ADMIN && m.role != Role.DEVELOPER) {
+                        OutlinedButton(onClick = { appointFor = m }) { Text("মূল অ্যাডমিন করুন") }
+                    }
+                    if (m.role != Role.DEVELOPER) {
+                        OutlinedButton(onClick = { developerFor = m to true }) { Text("ডেভেলপার করুন") }
+                    } else {
+                        OutlinedButton(onClick = { developerFor = m to false }) { Text("ডেভেলপার সরান") }
+                    }
                 }
             }
         }
@@ -510,6 +543,51 @@ fun AdminContent(vm: AppViewModel, me: Profile, isMain: Boolean) {
                 }) { Text("হস্তান্তর করুন") }
             },
             dismissButton = { TextButton(onClick = { transferFor = null }) { Text("বাতিল") } }
+        )
+    }
+
+    appointFor?.let { t ->
+        var reason by rememberSaveable { mutableStateOf("") }
+        AlertDialog(
+            onDismissRequest = { appointFor = null },
+            title = { Text("মূল অ্যাডমিন করুন") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("${t.fullName}-কে মূল অ্যাডমিন করা হচ্ছে। আগের মূল অ্যাডমিন থাকলে তিনি অ্যাডমিন হয়ে যাবেন। এটি অডিট লগে যাবে।")
+                    OutlinedTextField(value = reason, onValueChange = { reason = it }, label = { Text("কারণ") })
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    vm.appointMainAdmin(t, reason)
+                    appointFor = null
+                }) { Text("নিশ্চিত করুন") }
+            },
+            dismissButton = { TextButton(onClick = { appointFor = null }) { Text("বাতিল") } }
+        )
+    }
+
+    developerFor?.let { (t, grant) ->
+        var reason by rememberSaveable { mutableStateOf("") }
+        AlertDialog(
+            onDismissRequest = { developerFor = null },
+            title = { Text(if (grant) "ডেভেলপার করুন" else "ডেভেলপার সরান") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        if (grant) "${t.fullName}-কে ডেভেলপার করা হচ্ছে। তিনি Developer অ্যাপে সব নিয়ন্ত্রণ পাবেন। এটি অডিট লগে যাবে।"
+                        else "${t.fullName}-এর ডেভেলপার অ্যাক্সেস সরানো হচ্ছে। তিনি অ্যাডমিন হয়ে যাবেন। এটি অডিট লগে যাবে।"
+                    )
+                    OutlinedTextField(value = reason, onValueChange = { reason = it }, label = { Text("কারণ") })
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    vm.setDeveloperRole(t, grant, reason)
+                    developerFor = null
+                }) { Text("নিশ্চিত করুন") }
+            },
+            dismissButton = { TextButton(onClick = { developerFor = null }) { Text("বাতিল") } }
         )
     }
 }
@@ -564,6 +642,22 @@ fun ProfileScreen(vm: AppViewModel) {
         )
         MessageText(vm)
         PrimaryButton("তথ্য সংরক্ষণ", !vm.busy) { vm.saveProfile(name, fatherName, fatherPhone, motherName, motherPhone) }
+        if (vm.appSettings.supportWhatsapp.isNotBlank() || vm.appSettings.supportEmail.isNotBlank()) {
+            SectionTitle("সাপোর্ট")
+            AppCard {
+                if (vm.appSettings.supportWhatsapp.isNotBlank()) {
+                    KeyValue("WhatsApp", vm.appSettings.supportWhatsapp)
+                }
+                if (vm.appSettings.supportEmail.isNotBlank()) {
+                    KeyValue("সাপোর্ট ইমেইল", vm.appSettings.supportEmail)
+                }
+                Text(
+                    "কোনো সমস্যা হলে উপরের নম্বর বা ইমেইলে যোগাযোগ করুন।",
+                    fontSize = 12.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        }
         SectionTitle("সেটিংস")
         ReadyRow("পাসওয়ার্ড বদল") { vm.openChangePassword() }
         ReadyRow("অ্যাক্সেস রিফ্রেশ") { vm.restore() }

@@ -80,6 +80,13 @@ class DutyRepository(private val auth: AuthRepository) {
         return dutyList(res.body)
     }
 
+    suspend fun adminDutiesRange(from: String, to: String): List<Duty> {
+        val body = JSONObject().put("p_from", from).put("p_to", to).toString()
+        val res = call("/rest/v1/rpc/get_duties_admin", body)
+        if (res.code !in 200..299) fail(res)
+        return dutyList(res.body)
+    }
+
     suspend fun roster(): List<Duty> {
         val res = call("/rest/v1/rpc/get_duty_roster")
         if (res.code !in 200..299) fail(res)

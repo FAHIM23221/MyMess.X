@@ -13,6 +13,18 @@ data class OffPeriod(
     val reason: String?
 )
 
+data class AdminOff(
+    val memberName: String,
+    val memberCode: String,
+    val from: String,
+    val to: String,
+    val breakfast: Boolean,
+    val lunch: Boolean,
+    val dinner: Boolean,
+    val reason: String?,
+    val status: String
+)
+
 data class MealStatus(
     val today: String,
     val breakfast: Boolean,

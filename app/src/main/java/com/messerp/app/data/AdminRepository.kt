@@ -20,6 +20,12 @@ class AdminRepository(private val auth: AuthRepository) {
             msg.contains("clear_balance_first") -> "আগে সদস্যের বাকি বা অগ্রিম শূন্য করুন, তারপর অ্যাডমিন করুন।"
             msg.contains("target_not_active") -> "যাকে দায়িত্ব দেবেন তিনি সক্রিয় সদস্য নন।"
             msg.contains("main_admin_protected") -> "মূল অ্যাডমিনকে বদলানো যায় না।"
+            msg.contains("developer_protected") -> "ডেভেলপার অ্যাকাউন্ট বদলানো যায় না।"
+            msg.contains("already_main_admin") -> "তিনি ইতিমধ্যে মূল অ্যাডমিন।"
+            msg.contains("already_developer") -> "তিনি ইতিমধ্যে ডেভেলপার।"
+            msg.contains("not_developer") -> "তিনি ডেভেলপার নন।"
+            msg.contains("last_developer") -> "শেষ ডেভেলপারকে সরানো যাবে না।"
+            msg.contains("feature_disabled") -> "এই ফিচারটি এখন বন্ধ আছে।"
             else -> "কাজটি সম্পন্ন হয়নি।"
         }
         throw AuthException(text)
@@ -68,6 +74,44 @@ class AdminRepository(private val auth: AuthRepository) {
     suspend fun setLeaderboard(enabled: Boolean) {
         val body = JSONObject().put("p_key", "leaderboard_enabled").put("p_value", enabled).toString()
         val res = call("POST", "/rest/v1/rpc/set_app_setting", body)
+        if (res.code !in 200..299) fail(res)
+    }
+
+    /** All app settings as one JSON object (developer-controlled keys included). */
+    suspend fun appSettingsRaw(): JSONObject {
+        val res = call("GET", "/rest/v1/app_settings?select=key,value")
+        if (res.code !in 200..299) fail(res)
+        val arr = JSONArray(res.body)
+        val out = JSONObject()
+        for (i in 0 until arr.length()) {
+            val o = arr.getJSONObject(i)
+            out.put(o.getString("key"), o.opt("value"))
+        }
+        return out
+    }
+
+    suspend fun updateDeveloperSettings(settings: JSONObject) {
+        val body = JSONObject().put("p_settings", settings).toString()
+        val res = call("POST", "/rest/v1/rpc/developer_update_settings", body)
+        if (res.code !in 200..299) fail(res)
+    }
+
+    suspend fun developerStats(): JSONObject {
+        val res = call("POST", "/rest/v1/rpc/developer_stats", "{}")
+        if (res.code !in 200..299) fail(res)
+        return JSONObject(res.body)
+    }
+
+    /** Developer appoints/replaces the main admin; the previous one becomes ADMIN. */
+    suspend fun appointMainAdmin(target: String, reason: String) {
+        val body = JSONObject().put("p_target", target).put("p_reason", reason).toString()
+        val res = call("POST", "/rest/v1/rpc/developer_set_main_admin", body)
+        if (res.code !in 200..299) fail(res)
+    }
+
+    suspend fun setDeveloper(target: String, grant: Boolean, reason: String) {
+        val body = JSONObject().put("p_target", target).put("p_grant", grant).put("p_reason", reason).toString()
+        val res = call("POST", "/rest/v1/rpc/developer_set_developer", body)
         if (res.code !in 200..299) fail(res)
     }
 }

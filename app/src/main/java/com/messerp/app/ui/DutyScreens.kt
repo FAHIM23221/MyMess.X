@@ -250,7 +250,7 @@ fun DutyScreen(vm: AppViewModel) {
 @Composable
 fun RotationScreen(vm: AppViewModel) {
     val p = vm.uiProfile ?: return
-    val isMain = p.role == Role.MAIN_ADMIN
+    val isMain = (p.role == Role.MAIN_ADMIN || p.role == Role.DEVELOPER)
     val rot = vm.rotation
     val today = rot?.today ?: Dates.todayDhaka()
     var member by rememberSaveable(vm.formVersion) { mutableStateOf("") }

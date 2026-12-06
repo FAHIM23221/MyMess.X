@@ -63,6 +63,7 @@ class NotificationRepository(private val auth: AuthRepository) {
         val msg = runCatching { JSONObject(res.body).optString("message") }.getOrDefault("")
         val text = when {
             msg.contains("forbidden") -> "এই ধরনের নোটিশ পাঠানোর অনুমতি আপনার নেই।"
+            msg.contains("feature_disabled") -> "নোটিশ পাঠানো এখন বন্ধ আছে।"
             msg.contains("invalid_title") -> "শিরোনাম ১ থেকে ১২০ অক্ষরের হতে হবে।"
             msg.contains("invalid_body") -> "বিবরণ ১ থেকে ১০০০ অক্ষরের হতে হবে।"
             msg.contains("invalid_value") -> "মান সঠিক নয়। হেডলাইন চালু করতে লেখা থাকতে হবে (সর্বোচ্চ ২০০ অক্ষর)।"

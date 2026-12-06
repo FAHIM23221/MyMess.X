@@ -22,6 +22,7 @@ import com.messerp.app.data.Dates
 import com.messerp.app.data.Money
 import com.messerp.app.data.ReceiptPdf
 import com.messerp.app.data.TrendPoint
+import com.messerp.app.data.Weight
 
 private fun expLabel(c: String) = when (c) {
     "MARKET" -> "বাজার"
@@ -132,7 +133,26 @@ fun TransparencyScreen(vm: AppViewModel) {
             }
             if (!utility) {
                 StatCard("এ মাসের জরিমানা", Money.format(t.finesMinor), Modifier.fillMaxWidth())
-                Text("চালের হিসাব পরের ধাপে আসছে।", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                val rice = vm.tpRice
+                if (rice != null) {
+                    SectionTitle("চালের হিসাব (এ মাস)")
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        StatCard("মোট প্রয়োজন", Weight.format(rice.totalRequired), Modifier.weight(1f))
+                        StatCard("মোট জমা", Weight.format(rice.totalSubmitted), Modifier.weight(1f))
+                    }
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        StatCard("মোট বাকি", Weight.format(rice.totalDue), Modifier.weight(1f))
+                        StatCard("মোট বাড়তি", Weight.format(rice.totalExtra), Modifier.weight(1f))
+                    }
+                    AppCard {
+                        rice.members.forEach { m ->
+                            Text(m.name, fontWeight = FontWeight.Bold)
+                            KeyValue("জমা / প্রয়োজন", Weight.format(m.submitted) + " / " + Weight.format(m.required))
+                            if (m.totalDue > 0) KeyValue("বাকি (আগেরসহ)", Weight.format(m.totalDue))
+                            if (m.totalExtra > 0) KeyValue("বাড়তি (আগেরসহ)", Weight.format(m.totalExtra))
+                        }
+                    }
+                }
             }
 
             SectionTitle("খরচ বিভাগ অনুযায়ী (এ মাস)")

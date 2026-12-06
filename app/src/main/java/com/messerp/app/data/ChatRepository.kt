@@ -65,6 +65,7 @@ class ChatRepository(private val auth: AuthRepository) {
         if (msg.contains("too_many_requests")) throw IOException("rate limit")
         val text = when {
             msg.contains("forbidden") -> "এই কথোপকথনে আপনার অনুমতি নেই।"
+            msg.contains("feature_disabled") -> "চ্যাট এখন বন্ধ আছে।"
             msg.contains("invalid_body") -> "বার্তা ১ থেকে ১০০০ অক্ষরের হতে হবে।"
             msg.contains("too_late") -> "১৫ মিনিট পেরিয়ে গেছে, আর সম্পাদনা করা যায় না।"
             msg.contains("not_found") -> "বার্তা বা সদস্য পাওয়া যায়নি।"

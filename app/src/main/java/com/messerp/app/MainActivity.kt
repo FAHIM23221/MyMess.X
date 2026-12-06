@@ -18,6 +18,8 @@ import androidx.compose.ui.Modifier
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.messerp.app.data.Notifier
 import com.messerp.app.ui.AccessDeniedScreen
+import com.messerp.app.ui.MaintenanceScreen
+import com.messerp.app.ui.UpdateRequiredScreen
 import com.messerp.app.ui.AppViewModel
 import com.messerp.app.ui.NotificationsScreen
 import com.messerp.app.ui.AuditScreen
@@ -84,6 +86,8 @@ class MainActivity : ComponentActivity() {
                             RegisterScreen(vm)
                         }
                         Screen.AccessDenied -> AccessDeniedScreen(vm)
+                        Screen.Maintenance -> MaintenanceScreen(vm)
+                        Screen.UpdateRequired -> UpdateRequiredScreen(vm)
                         Screen.Home -> HomeScreen(vm)
                         Screen.Meal -> {
                             BackHandler { vm.go(Screen.Home) }

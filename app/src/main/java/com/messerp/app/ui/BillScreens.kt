@@ -164,7 +164,7 @@ fun FinanceScreen(vm: AppViewModel) {
     val utility = book == "UTILITY"
     val isAdmin = p.role != Role.MEMBER
     if (!isAdmin && !(utility && vm.isBillMgr)) return
-    val isMain = p.role == Role.MAIN_ADMIN
+    val isMain = (p.role == Role.MAIN_ADMIN || p.role == Role.DEVELOPER)
     val today = vm.mealStatus?.today ?: Dates.todayDhaka()
     val cats = if (utility) listOf("ELECTRICITY", "CHEF") else listOf("SEAT_RENT", "WIFI", "GAS", "WATER", "OTHER")
     val people = vm.dues?.members ?: emptyList()

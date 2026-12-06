@@ -52,6 +52,27 @@ class MealRepository(private val auth: AuthRepository) {
         if (res.code !in 200..299) fail(res)
     }
 
+    suspend fun adminOffs(month: String?): List<AdminOff> {
+        val body = JSONObject().apply { if (month != null) put("p_month", month) }.toString()
+        val res = call("POST", "/rest/v1/rpc/get_meal_offs_admin", body)
+        if (res.code !in 200..299) fail(res)
+        val arr = JSONArray(res.body)
+        return (0 until arr.length()).map {
+            val o = arr.getJSONObject(it)
+            AdminOff(
+                memberName = o.optString("member_name", ""),
+                memberCode = o.optString("member_code", ""),
+                from = o.getString("from_date"),
+                to = o.getString("to_date"),
+                breakfast = o.getBoolean("off_breakfast"),
+                lunch = o.getBoolean("off_lunch"),
+                dinner = o.getBoolean("off_dinner"),
+                reason = o.strOrNull("reason"),
+                status = o.optString("status", "ACTIVE")
+            )
+        }
+    }
+
     suspend fun cancelOff(id: String) {
         val res = call("POST", "/rest/v1/rpc/cancel_meal_off", JSONObject().put("p_id", id).toString())
         if (res.code !in 200..299) fail(res)

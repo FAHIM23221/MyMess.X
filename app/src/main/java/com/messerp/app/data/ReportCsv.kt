@@ -87,6 +87,70 @@ object ReportCsv {
         return build(header, rows)
     }
 
+    private fun dutyTypeLabel(t: String) = when (t) {
+        "MARKET" -> "বাজার"
+        "TOILET" -> "টয়লেট পরিষ্কার"
+        "KITCHEN" -> "রান্নাঘর"
+        else -> "অন্যান্য"
+    }
+
+    private fun dutyStatusLabel(s: String) = when (s) {
+        "COMPLETED" -> "সম্পন্ন"
+        "CANNOT_COMPLETE" -> "পারবেন না"
+        "REASSIGNED" -> "অন্যজনকে দেওয়া হয়েছে"
+        "CANCELLED" -> "বাতিল"
+        else -> "অপেক্ষমাণ"
+    }
+
+    fun duty(list: List<Duty>): ByteArray {
+        val header = listOf("তারিখ", "সদস্য", "ডিউটির ধরন", "অবস্থা", "নোট", "পারবেন না — কারণ", "সম্পন্নের নোট", "পুনঃবরাদ্দ")
+        val rows = list.map { d ->
+            listOf(
+                d.date, text(d.memberName), dutyTypeLabel(d.type), dutyStatusLabel(d.status),
+                text(d.notes), text(d.cannotReason), text(d.completionNote), if (d.reassigned) "হ্যাঁ" else "না"
+            )
+        }
+        return build(header, rows)
+    }
+
+    fun mealOffs(list: List<AdminOff>): ByteArray {
+        val header = listOf("সদস্য কোড", "সদস্য", "শুরু", "শেষ", "সকাল বন্ধ", "দুপুর বন্ধ", "রাত বন্ধ", "কারণ", "অবস্থা")
+        val rows = list.map { o ->
+            listOf(
+                text(o.memberCode), text(o.memberName), o.from, o.to,
+                if (o.breakfast) "হ্যাঁ" else "না", if (o.lunch) "হ্যাঁ" else "না", if (o.dinner) "হ্যাঁ" else "না",
+                text(o.reason), if (o.status == "CANCELLED") "বাতিল" else "চালু"
+            )
+        }
+        return build(header, rows)
+    }
+
+    private fun riceKindLabel(k: String) = when (k) {
+        "SUBMITTED" -> "জমা"
+        "ADJUSTMENT" -> "সংশোধন"
+        "REVERSAL" -> "বাতিল এন্ট্রি"
+        else -> k
+    }
+
+    fun riceDetail(rows: List<Pair<RiceMember, RiceEntry>>): ByteArray {
+        val header = listOf("সদস্য কোড", "সদস্য", "তারিখ", "ধরন", "পরিমাণ (কেজি)", "নোট", "রেকর্ডকারী", "বাতিল হয়েছে")
+        val out = rows.map { (m, e) ->
+            listOf(
+                text(m.code), text(m.name), e.date, riceKindLabel(e.kind), kg(e.grams),
+                text(e.note), text(e.byName), if (e.reversed) "হ্যাঁ" else "না"
+            )
+        }
+        return build(header, out)
+    }
+
+    fun audit(rows: List<AuditRow>): ByteArray {
+        val header = listOf("সময়", "কার্যকর্তা", "কাজ", "বিষয়", "কারণ", "আগের মান", "নতুন মান")
+        val out = rows.map { r ->
+            listOf(r.atLocal, text(r.actor), text(r.action), text(r.targetName ?: r.targetType), text(r.reason), text(r.oldValue), text(r.newValue))
+        }
+        return build(header, out)
+    }
+
     fun fines(list: List<Fine>): ByteArray {
         val header = listOf("তারিখ", "সদস্য", "কারণ", "মোট (টাকা)", "পরিশোধ (টাকা)", "বাকি (টাকা)", "অবস্থা", "দিয়েছেন")
         val rows = list.map { f ->

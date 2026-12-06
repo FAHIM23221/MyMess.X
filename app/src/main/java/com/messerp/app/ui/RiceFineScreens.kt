@@ -48,7 +48,7 @@ fun fineStatusLabel(s: String) = when (s) {
 fun RiceScreen(vm: AppViewModel) {
     val p = vm.uiProfile ?: return
     val isAdmin = p.role != Role.MEMBER
-    val isMain = p.role == Role.MAIN_ADMIN
+    val isMain = (p.role == Role.MAIN_ADMIN || p.role == Role.DEVELOPER)
     val canManage = isAdmin || vm.isMealMgr
     val today = Dates.todayDhaka()
     var member by rememberSaveable(vm.formVersion) { mutableStateOf("") }
