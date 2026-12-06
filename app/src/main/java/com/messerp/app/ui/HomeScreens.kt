@@ -49,7 +49,7 @@ import com.messerp.app.data.Money
 import com.messerp.app.data.Profile
 import com.messerp.app.data.Role
 
-private fun roleLabel(r: Role) = when (r) {
+fun roleLabel(r: Role) = when (r) {
     Role.MEMBER -> "সদস্য"
     Role.ADMIN -> "অ্যাডমিন"
     Role.MAIN_ADMIN -> "মূল অ্যাডমিন"
@@ -270,6 +270,8 @@ fun AccessDeniedScreen(vm: AppViewModel) {
             when {
                 vm.developerApp ->
                     "এই অ্যাপটি (MyMess Developer) শুধু ডেভেলপারের জন্য। আপনার অ্যাকাউন্টে ডেভেলপার অ্যাক্সেস নেই।"
+                vm.mainAdminApp && p?.role == Role.DEVELOPER ->
+                    "আপনার অ্যাকাউন্ট ডেভেলপার। ডেভেলপারের কাজের জন্য MyMess Developer অ্যাপ ব্যবহার করুন — এই অ্যাপটি (MyMess Admin) শুধু অ্যাডমিনদের জন্য।"
                 vm.mainAdminApp ->
                     "এই অ্যাপটি (MyMess Admin) শুধু অ্যাডমিনদের জন্য। আপনার অ্যাকাউন্টে অ্যাডমিন অ্যাক্সেস নেই।"
                 else ->

@@ -26,6 +26,10 @@ class AdminRepository(private val auth: AuthRepository) {
             msg.contains("not_developer") -> "তিনি ডেভেলপার নন।"
             msg.contains("last_developer") -> "শেষ ডেভেলপারকে সরানো যাবে না।"
             msg.contains("feature_disabled") -> "এই ফিচারটি এখন বন্ধ আছে।"
+            msg.contains("phone_taken") -> "এই ফোন নম্বরে ইতিমধ্যে অ্যাকাউন্ট আছে।"
+            msg.contains("invalid_phone") -> "সঠিক ফোন নম্বর দিন (01 দিয়ে শুরু, ১১ অঙ্ক)।"
+            msg.contains("invalid_name") -> "নাম ঠিকমতো দিন (কমপক্ষে ২ অক্ষর)।"
+            msg.contains("invalid_password") -> "পাসওয়ার্ড কমপক্ষে ৮ অক্ষরের হতে হবে।"
             else -> "কাজটি সম্পন্ন হয়নি।"
         }
         throw AuthException(text)
@@ -110,6 +114,20 @@ class AdminRepository(private val auth: AuthRepository) {
     }
 
     /** Developer appoints/replaces the main admin; the previous one becomes ADMIN. */
+    /** Developer creates a ready ADMIN / MAIN_ADMIN account (forced password change on first login). */
+    suspend fun createDeveloperAccount(name: String, phone: String, password: String, role: Role, reason: String): JSONObject {
+        val body = JSONObject()
+            .put("p_full_name", name)
+            .put("p_phone", phone)
+            .put("p_password", password)
+            .put("p_role", role.name)
+            .put("p_reason", reason)
+            .toString()
+        val res = call("POST", "/rest/v1/rpc/developer_create_account", body)
+        if (res.code !in 200..299) fail(res)
+        return JSONObject(res.body)
+    }
+
     suspend fun appointMainAdmin(target: String, reason: String) {
         val body = JSONObject().put("p_target", target).put("p_reason", reason).toString()
         val res = call("POST", "/rest/v1/rpc/developer_set_main_admin", body)

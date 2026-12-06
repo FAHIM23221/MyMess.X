@@ -22,6 +22,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -33,6 +34,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.messerp.app.data.Money
 import com.messerp.app.data.Profile
+import com.messerp.app.data.Role
 import org.json.JSONObject
 
 /** Developer panel home: stats, maintenance, feature toggles, support, force update, then the full admin panel. */
@@ -103,6 +105,9 @@ fun DeveloperContent(vm: AppViewModel, me: Profile) {
         ToggleRow("নোটিশ পাঠানো", "বন্ধ থাকলে নতুন নোটিশ দেওয়া যাবে না", s.featureNotices, !vm.busy) { on ->
             vm.updateDeveloperSettings(JSONObject().put("feature_notices", on))
         }
+        ToggleRow("লিডারবোর্ড", "বন্ধ থাকলে শুধু অ্যাডমিন পূর্বরূপ দেখেন", vm.leaderboard, !vm.busy) { on ->
+            vm.toggleLeaderboard(on)
+        }
     }
 
     SectionTitle("ঘোষণা")
@@ -153,8 +158,127 @@ fun DeveloperContent(vm: AppViewModel, me: Profile) {
         }
     }
 
-    SectionTitle("অ্যাডমিন প্যানেল")
-    AdminContent(vm, me, true)
+    SectionTitle("তথ্য দেখুন")
+    ReadyRow("স্বচ্ছতা ও ক্যাশ বুক") { vm.openTransparency("MESS") }
+    ReadyRow("রিপোর্ট ও CSV") { vm.openReports() }
+    ReadyRow("বকেয়ার অবস্থা") { vm.openDue() }
+    ReadyRow("লিডারবোর্ড") { vm.openLeaderboard() }
+    ReadyRow("পরামর্শ ও অভিযোগ") { vm.openFeedback() }
+    ReadyRow("অডিট লগ") { vm.openAudit() }
+
+    SectionTitle("সদস্য ও অ্যাকাউন্ট")
+    DeveloperMembers(vm, me)
+}
+
+/** Member information and account-level controls for the developer (mess work stays in the Admin app). */
+@Composable
+private fun DeveloperMembers(vm: AppViewModel, me: Profile) {
+    var resetFor by remember { mutableStateOf<Profile?>(null) }
+    var roleFor by remember { mutableStateOf<Pair<Profile, Role>?>(null) }
+    var statusFor by remember { mutableStateOf<Pair<Profile, String>?>(null) }
+    var appointFor by remember { mutableStateOf<Profile?>(null) }
+    var developerFor by remember { mutableStateOf<Pair<Profile, Boolean>?>(null) }
+
+    var newName by rememberSaveable { mutableStateOf("") }
+    var newPhone by rememberSaveable { mutableStateOf("") }
+    var newPassword by rememberSaveable { mutableStateOf("") }
+    var newIsMain by rememberSaveable { mutableStateOf(true) }
+    var newReason by rememberSaveable { mutableStateOf("") }
+    AppCard {
+        Text("নতুন অ্যাডমিন অ্যাকাউন্ট", fontWeight = FontWeight.Bold)
+        Text(
+            "ফোন নম্বর ও অস্থায়ী পাসওয়ার্ড দিয়ে অ্যাকাউন্ট তৈরি করে দিন। প্রথম লগইনে তিনি নিজের পাসওয়ার্ড বসিয়ে নেবেন। মূল অ্যাডমিন বানালে আগের মূল অ্যাডমিন থাকলে তিনি অ্যাডমিন হয়ে যাবেন।",
+            fontSize = 12.sp,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        Field("নাম", newName, { newName = it })
+        Field("ফোন নম্বর", newPhone, { newPhone = it.filter { c -> c.isDigit() } }, KeyboardType.Phone, hint = "01XXXXXXXXX")
+        Field("অস্থায়ী পাসওয়ার্ড", newPassword, { newPassword = it }, password = true, hint = "কমপক্ষে ৮ অক্ষর")
+        ToggleRow("মূল অ্যাডমিন", "বন্ধ থাকলে সাধারণ অ্যাডমিন অ্যাকাউন্ট হবে", newIsMain, !vm.busy) { newIsMain = it }
+        Field("কারণ", newReason, { newReason = it })
+        PrimaryButton("অ্যাকাউন্ট তৈরি করুন", !vm.busy) {
+            vm.createDeveloperAccount(newName, newPhone, newPassword, if (newIsMain) Role.MAIN_ADMIN else Role.ADMIN, newReason)
+        }
+        vm.createdAccount?.let { acc ->
+            Text(
+                "তৈরি হয়েছে: ${acc.optString("member_code")} — ফোন ${acc.optString("phone")}, রোল ${if (acc.optString("role") == "MAIN_ADMIN") "মূল অ্যাডমিন" else "অ্যাডমিন"}। ফোন নম্বর ও অস্থায়ী পাসওয়ার্ডটি তাঁকে জানিয়ে দিন।",
+                fontSize = 13.sp,
+                color = MaterialTheme.colorScheme.primary
+            )
+        }
+    }
+
+    OutlinedButton(onClick = { vm.createInvite(Role.ADMIN) }, enabled = !vm.busy, modifier = Modifier.fillMaxWidth()) {
+        Text("নতুন অ্যাডমিনের কোড")
+    }
+    vm.lastInvite?.let { code ->
+        AppCard {
+            Text("সর্বশেষ ইনভাইট কোড", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(code, fontSize = 24.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+            Text("৭ দিন বৈধ, একবারই ব্যবহার করা যাবে।", fontSize = 12.sp)
+        }
+    }
+
+    vm.members.forEach { m ->
+        AppCard {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                AvatarCircle(vm, m.avatarUrl, m.fullName, 44.dp)
+                Column {
+                    Text("${m.fullName} (${m.memberCode})", fontWeight = FontWeight.Bold)
+                    Text(m.phone, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+            if (m.role == Role.MEMBER) Text("রুম ${m.roomNo ?: "—"}, সিট ${m.seatNo ?: "—"}", fontSize = 12.sp)
+            if (m.fatherName != null) Text("বাবা: ${m.fatherName} (${m.fatherPhone})", fontSize = 12.sp)
+            if (m.motherName != null) Text("মা: ${m.motherName} (${m.motherPhone})", fontSize = 12.sp)
+            if (m.guardianWaived) Text("অভিভাবকের তথ্য ছাড়ের আওতায়", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(vertical = 4.dp)) {
+                StatusChip(roleLabel(m.role), positive = m.role != Role.MEMBER)
+                StatusChip(
+                    when (m.status) { "ACTIVE" -> "সক্রিয়"; "DEPARTED" -> "মেস ছেড়েছেন"; else -> "স্থগিত" },
+                    positive = m.isActive
+                )
+            }
+            if (m.id != me.id && m.status != "DEPARTED") {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (m.role == Role.MEMBER) OutlinedButton(onClick = { roleFor = m to Role.ADMIN }) { Text("অ্যাডমিন করুন") }
+                    if (m.role == Role.ADMIN) OutlinedButton(onClick = { roleFor = m to Role.MEMBER }) { Text("সদস্য করুন") }
+                    if (m.role != Role.DEVELOPER) OutlinedButton(onClick = { resetFor = m }) { Text("পাসওয়ার্ড রিসেট") }
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (m.role != Role.MAIN_ADMIN && m.role != Role.DEVELOPER) {
+                        OutlinedButton(onClick = { statusFor = m to if (m.isActive) "SUSPENDED" else "ACTIVE" }) {
+                            Text(if (m.isActive) "স্থগিত করুন" else "সক্রিয় করুন")
+                        }
+                    }
+                    if (m.isActive && m.role != Role.MAIN_ADMIN && m.role != Role.DEVELOPER) {
+                        OutlinedButton(onClick = { appointFor = m }) { Text("মূল অ্যাডমিন করুন") }
+                    }
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (m.role != Role.DEVELOPER) {
+                        OutlinedButton(onClick = { developerFor = m to true }) { Text("ডেভেলপার করুন") }
+                    } else {
+                        OutlinedButton(onClick = { developerFor = m to false }) { Text("ডেভেলপার সরান") }
+                    }
+                }
+            }
+        }
+    }
+
+    resetFor?.let { t -> ResetPasswordDialog(vm, t) { resetFor = null } }
+    roleFor?.let { (t, r) ->
+        ReasonDialog("রোল: ${roleLabel(r)}", { reason -> vm.changeRole(t, r, reason); roleFor = null }, { roleFor = null })
+    }
+    statusFor?.let { (t, st) ->
+        ReasonDialog(if (st == "SUSPENDED") "স্থগিত করুন" else "সক্রিয় করুন", { reason -> vm.changeStatus(t, st, reason); statusFor = null }, { statusFor = null })
+    }
+    appointFor?.let { t ->
+        ReasonDialog("মূল অ্যাডমিন করুন", { reason -> vm.appointMainAdmin(t, reason); appointFor = null }, { appointFor = null })
+    }
+    developerFor?.let { (t, grant) ->
+        ReasonDialog(if (grant) "ডেভেলপার করুন" else "ডেভেলপার সরান", { reason -> vm.setDeveloperRole(t, grant, reason); developerFor = null }, { developerFor = null })
+    }
 }
 
 @Composable

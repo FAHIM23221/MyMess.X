@@ -558,6 +558,18 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    var createdAccount by mutableStateOf<org.json.JSONObject?>(null)
+        private set
+
+    fun createDeveloperAccount(name: String, phone: String, password: String, role: Role, reason: String) {
+        if (reason.trim().length < 3) return error("কারণ লিখুন (কমপক্ষে ৩ অক্ষর)।")
+        launchSafe {
+            createdAccount = admin.createDeveloperAccount(name.trim(), phone.trim(), password, role, reason.trim())
+            members = admin.listMembers()
+            note("অ্যাকাউন্ট তৈরি হয়েছে।")
+        }
+    }
+
     fun setDeveloperRole(target: Profile, grant: Boolean, reason: String) {
         if (reason.trim().length < 3) return error("কারণ লিখুন (কমপক্ষে ৩ অক্ষর)।")
         launchSafe {
@@ -574,10 +586,11 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             screen = Screen.AccessDenied
             return
         }
-        // The Admin app opens only for ADMIN, MAIN_ADMIN and DEVELOPER. Access comes
-        // from the server-side role, so granting or revoking it takes effect on the
-        // next app open or refresh (restore() re-reads the profile from the server).
-        if (mainAdminApp && p.role == Role.MEMBER) {
+        // The Admin app opens only for ADMIN and MAIN_ADMIN; the DEVELOPER account
+        // uses the Developer app. Access comes from the server-side role, so
+        // granting or revoking it takes effect on the next app open or refresh
+        // (restore() re-reads the profile from the server).
+        if (mainAdminApp && (p.role == Role.MEMBER || p.role == Role.DEVELOPER)) {
             screen = Screen.AccessDenied
             return
         }
