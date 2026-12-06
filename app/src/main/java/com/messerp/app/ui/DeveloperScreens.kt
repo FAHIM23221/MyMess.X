@@ -63,6 +63,20 @@ fun DeveloperContent(vm: AppViewModel, me: Profile) {
         Text("পরিসংখ্যান রিফ্রেশ করুন")
     }
 
+    SectionTitle("অ্যাপ সেটিংস")
+    var messName by rememberSaveable(s.messName) { mutableStateOf(s.messName) }
+    var maxMembers by rememberSaveable(s.maxMembers) { mutableStateOf(if (s.maxMembers > 0) s.maxMembers.toString() else "") }
+    var maxAdmins by rememberSaveable(s.maxAdmins) { mutableStateOf(if (s.maxAdmins > 0) s.maxAdmins.toString() else "") }
+    AppCard {
+        Field("মেসের নাম", messName, { messName = it })
+        Field("সর্বোচ্চ সদস্য", maxMembers, { maxMembers = it.filter { c -> c.isDigit() } }, KeyboardType.Number)
+        Field("সর্বোচ্চ অ্যাডমিন", maxAdmins, { maxAdmins = it.filter { c -> c.isDigit() } }, KeyboardType.Number)
+        PrimaryButton("অ্যাপ সেটিংস সংরক্ষণ", !vm.busy) {
+            vm.saveAppSettings(messName, maxMembers, maxAdmins)
+        }
+        Text("এই সেটিংস শুধু ডেভেলপার বদলাতে পারেন।", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+
     SectionTitle("Maintenance mode")
     var maintMsg by rememberSaveable(s.maintenanceMessage) { mutableStateOf(s.maintenanceMessage) }
     AppCard {

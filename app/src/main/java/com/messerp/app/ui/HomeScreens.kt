@@ -362,8 +362,10 @@ fun AdminContent(vm: AppViewModel, me: Profile, isMain: Boolean) {
     }
     SectionTitle("দ্রুত কাজ")
     val tiles = mutableListOf(Tile("নতুন সদস্যের কোড", Icons.Filled.PersonAdd, !vm.busy) { vm.createInvite(Role.MEMBER) })
-    if (isMain) {
+    if (vm.developerApp) {
         tiles.add(Tile("নতুন অ্যাডমিনের কোড", Icons.Filled.AdminPanelSettings, !vm.busy) { vm.createInvite(Role.ADMIN) })
+    }
+    if (isMain) {
         tiles.add(Tile("অভিভাবক ছাড়ের সদস্য কোড", Icons.Filled.FamilyRestroom, !vm.busy) { vm.createInvite(Role.MEMBER, true) })
     }
     tiles.add(Tile("পেমেন্ট ও চার্জ", Icons.Filled.Payments, true) { vm.openFinance("MESS") })
@@ -399,17 +401,19 @@ fun AdminContent(vm: AppViewModel, me: Profile, isMain: Boolean) {
     }
 
     if (isMain) {
-        AppCard {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text("লিডারবোর্ড", fontWeight = FontWeight.Bold)
-                    Text(if (vm.leaderboard) "চালু, সদস্যরা দেখতে পান" else "বন্ধ, শুধু অ্যাডমিন পূর্বরূপ দেখেন", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        if (vm.developerApp) {
+            AppCard {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text("লিডারবোর্ড", fontWeight = FontWeight.Bold)
+                        Text(if (vm.leaderboard) "চালু, সদস্যরা দেখতে পান" else "বন্ধ, শুধু অ্যাডমিন পূর্বরূপ দেখেন", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    Switch(checked = vm.leaderboard, onCheckedChange = { vm.toggleLeaderboard(it) }, enabled = !vm.busy)
                 }
-                Switch(checked = vm.leaderboard, onCheckedChange = { vm.toggleLeaderboard(it) }, enabled = !vm.busy)
             }
         }
         ReadyRow("লিডারবোর্ড দেখুন") { vm.openLeaderboard() }
@@ -418,7 +422,7 @@ fun AdminContent(vm: AppViewModel, me: Profile, isMain: Boolean) {
         ReadyRow("বকেয়ার সীমা ও মিল নীতি") { vm.openDue() }
         ReadyRow("ম্যানেজার রোটেশন") { vm.openRotation() }
         ReadyRow("ডিউটি অটো-রোটেশন") { vm.openDutyAutoRotation() }
-        ReadyRow("অডিট লগ") { vm.openAudit() }
+        if (vm.developerApp) ReadyRow("অডিট লগ") { vm.openAudit() }
         ReadyRow("মাস ক্লোজ ও তালা") { vm.openMonthClose() }
         ReadyRow("মেস ছাড়ার প্রক্রিয়া") { vm.openDepartures() }
         ReadyRow("রিপোর্ট ও CSV") { vm.openReports() }
@@ -426,7 +430,7 @@ fun AdminContent(vm: AppViewModel, me: Profile, isMain: Boolean) {
     } else {
         Surface(color = MaterialTheme.colorScheme.primaryContainer, shape = RoundedCornerShape(12.dp)) {
             Text(
-                "অ্যাডমিন রোল বদল ও নিরাপত্তা সেটিংস শুধু মূল অ্যাডমিন করতে পারেন।",
+                "অ্যাডমিন বানানো ও অ্যাপের সেটিংস শুধু ডেভেলপার করতে পারেন।",
                 modifier = Modifier.padding(12.dp),
                 fontSize = 13.sp,
                 color = MaterialTheme.colorScheme.onPrimaryContainer
@@ -455,15 +459,15 @@ fun AdminContent(vm: AppViewModel, me: Profile, isMain: Boolean) {
                     positive = m.isActive
                 )
             }
-            val canReset = m.id != me.id && m.role != Role.DEVELOPER && (m.role != Role.MAIN_ADMIN || vm.developerApp) && (isMain || m.role == Role.MEMBER)
+            val canReset = m.id != me.id && m.role != Role.DEVELOPER && (m.role == Role.MEMBER || vm.developerApp)
             if (canReset || m.role == Role.MEMBER) {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     if (m.role == Role.MEMBER) OutlinedButton(onClick = { editFor = m }) { Text("রুম/সিট সম্পাদনা") }
                     if (canReset) OutlinedButton(onClick = { resetFor = m }) { Text("পাসওয়ার্ড রিসেট") }
                 }
             }
-            val canStatus = m.id != me.id && m.role != Role.MAIN_ADMIN && m.role != Role.DEVELOPER && m.status != "DEPARTED" && (isMain || m.role == Role.MEMBER)
-            val canRole = isMain && m.id != me.id && m.role != Role.MAIN_ADMIN && m.role != Role.DEVELOPER
+            val canStatus = m.id != me.id && m.role != Role.MAIN_ADMIN && m.role != Role.DEVELOPER && m.status != "DEPARTED" && (m.role == Role.MEMBER || vm.developerApp)
+            val canRole = vm.developerApp && m.id != me.id && m.role != Role.MAIN_ADMIN && m.role != Role.DEVELOPER
             if (canStatus || canRole) {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     if (canRole) {

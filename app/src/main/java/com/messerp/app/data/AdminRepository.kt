@@ -77,6 +77,13 @@ class AdminRepository(private val auth: AuthRepository) {
         if (res.code !in 200..299) fail(res)
     }
 
+    /** Developer-only app settings: mess_name, max_members, max_admins. */
+    suspend fun setAppSetting(key: String, value: Any) {
+        val body = JSONObject().put("p_key", key).put("p_value", value).toString()
+        val res = call("POST", "/rest/v1/rpc/set_app_setting", body)
+        if (res.code !in 200..299) fail(res)
+    }
+
     /** All app settings as one JSON object (developer-controlled keys included). */
     suspend fun appSettingsRaw(): JSONObject {
         val res = call("GET", "/rest/v1/app_settings?select=key,value")

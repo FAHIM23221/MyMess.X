@@ -149,7 +149,10 @@ data class AppSettingsState(
     val minVersionAdmin: Int = 0,
     val updateUrl: String = "",
     val announcementText: String = "",
-    val announcementEnabled: Boolean = false
+    val announcementEnabled: Boolean = false,
+    val messName: String = "",
+    val maxMembers: Int = 0,
+    val maxAdmins: Int = 0
 )
 
 class AppViewModel(app: Application) : AndroidViewModel(app) {
@@ -384,9 +387,12 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Screens that exist only for the main admin (inside the Admin app). */
     private val mainAdminOnlyScreens = setOf(
-        Screen.AuditPage, Screen.MonthClosePage, Screen.DeparturePage,
+        Screen.MonthClosePage, Screen.DeparturePage,
         Screen.RotationPage, Screen.DutyAutoRotationPage, Screen.Managers
     )
+
+    /** App-side screens only the developer may open (Developer app). */
+    private val developerOnlyScreens = setOf(Screen.AuditPage)
 
     /** Screens that need admin access in this app (Admin app only). */
     private val adminOnlyScreens = mainAdminOnlyScreens + Screen.ReportPage
@@ -396,6 +402,10 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun go(target: Screen) {
+        if (target in developerOnlyScreens && uiRole != Role.DEVELOPER) {
+            note("এই প্যানেল শুধু ডেভেলপারের জন্য (MyMess Developer অ্যাপ)।")
+            return
+        }
         if (target in mainAdminOnlyScreens && uiRole != Role.MAIN_ADMIN && uiRole != Role.DEVELOPER) {
             note(
                 if (!mainAdminApp && !developerApp) "অ্যাডমিন প্যানেল আলাদা অ্যাপে (MyMess Admin) পাওয়া যাবে।"
@@ -504,7 +514,10 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 minVersionAdmin = s.optInt("min_version_admin", 0),
                 updateUrl = s.optString("update_url", ""),
                 announcementText = s.optString("announcement_text", ""),
-                announcementEnabled = s.optBoolean("announcement_enabled", false)
+                announcementEnabled = s.optBoolean("announcement_enabled", false),
+                messName = s.optString("mess_name", ""),
+                maxMembers = s.optInt("max_members", 0),
+                maxAdmins = s.optInt("max_admins", 0)
             )
         } catch (e: Exception) {
             // Settings load again on the next entry; defaults keep the app usable.
@@ -517,6 +530,16 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             admin.updateDeveloperSettings(settings)
             loadAppSettings()
             note("সংরক্ষিত হয়েছে।")
+        }
+    }
+
+    fun saveAppSettings(messName: String, maxMembersText: String, maxAdminsText: String) {
+        launchSafe {
+            if (messName.isNotBlank()) admin.setAppSetting("mess_name", messName.trim())
+            maxMembersText.toIntOrNull()?.let { admin.setAppSetting("max_members", it) }
+            maxAdminsText.toIntOrNull()?.let { admin.setAppSetting("max_admins", it) }
+            loadAppSettings()
+            note("অ্যাপ সেটিংস সংরক্ষিত হয়েছে।")
         }
     }
 
@@ -2015,7 +2038,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     fun exportReport(kind: String, share: Boolean) {
         if (uiRole == Role.MEMBER) return
-        if (kind == "AUDIT" && uiRole != Role.MAIN_ADMIN && uiRole != Role.DEVELOPER) return
+        if (kind == "AUDIT" && uiRole != Role.DEVELOPER) return
         val month = reportMonth.ifEmpty { Dates.monthStart(Dates.todayDhaka()) }
         launchSafe {
             toolsRepo.logReportExport(kind, month)
