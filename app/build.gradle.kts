@@ -67,6 +67,7 @@ android {
 // CI uploads app/build/outputs/apk/debug/*.apk, so copy both flavor APKs there
 // with clear names after every debug assemble.
 val copyFlavorApks = tasks.register<Copy>("copyFlavorApks") {
+    dependsOn("assembleUserDebug", "assembleMainadminDebug")
     from(layout.buildDirectory.dir("outputs/apk/user/debug")) {
         include("*.apk")
         rename { "MyMess-user.apk" }
@@ -77,7 +78,8 @@ val copyFlavorApks = tasks.register<Copy>("copyFlavorApks") {
     }
     into(layout.buildDirectory.dir("outputs/apk/debug"))
 }
-tasks.named("assembleDebug") { finalizedBy(copyFlavorApks) }
+// matching{} (not named{}) because AGP registers assembleDebug after this script runs.
+tasks.matching { it.name == "assembleDebug" }.configureEach { finalizedBy(copyFlavorApks) }
 
 dependencies {
     implementation(platform("androidx.compose:compose-bom:2024.09.00"))
