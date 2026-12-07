@@ -73,7 +73,7 @@ class SosAudioService : Service() {
     }
 
     private suspend fun recordLoop() {
-        val repo = SosRepository(AuthRepository(applicationContext))
+        val repo = SosRepository(AuthRepository(SessionStore(applicationContext)))
         var seq = 1
         val deadline = System.currentTimeMillis() + MAX_MS
         while (!stopping && System.currentTimeMillis() < deadline) {
