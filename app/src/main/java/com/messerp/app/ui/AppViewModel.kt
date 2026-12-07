@@ -69,7 +69,12 @@ import com.messerp.app.data.MemberRice
 import com.messerp.app.data.ContactsOverviewRow
 import com.messerp.app.data.ContactsReader
 import com.messerp.app.data.ContactsRepository
+import com.messerp.app.data.BloodEntry
+import com.messerp.app.data.DeviceEntry
+import com.messerp.app.data.HistoryEntry
 import com.messerp.app.data.MemberProfile
+import com.messerp.app.data.PendingMember
+import com.messerp.app.data.SafetyRepository
 import com.messerp.app.data.SharedContact
 import com.messerp.app.data.MonthCloseRepository
 import com.messerp.app.data.ProfileCardPdf
@@ -141,6 +146,8 @@ sealed interface Screen {
     data object ProfileCardPage : Screen
     data object ContactsPage : Screen
     data object ContactsGatePage : Screen
+    data object BloodPage : Screen
+    data object PendingApprovalPage : Screen
     data object AccessDenied : Screen
     data object Maintenance : Screen
     data object UpdateRequired : Screen
@@ -152,6 +159,7 @@ data class AppSettingsState(
     val maintenanceMessage: String = "",
     val featureChat: Boolean = true,
     val featureContacts: Boolean = true,
+    val featureMemberApproval: Boolean = true,
     val featureFeedback: Boolean = true,
     val featureReports: Boolean = true,
     val featureNotices: Boolean = true,
@@ -175,6 +183,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     private val avatars = AvatarRepository(auth)
     private val profileRepo = ProfileRepository(auth)
     private val contactsRepo = ContactsRepository(auth)
+    private val safetyRepo = SafetyRepository(auth)
     private val notifs = NotificationRepository(auth)
     private val pushRepo = PushRepository(auth)
     private val mgrRepo = ManagerRepository(auth)
@@ -244,6 +253,14 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     var contactsLocked by mutableStateOf(false)
         private set
     var contactsOpensLeft by mutableStateOf(2)
+        private set
+    var bloodDirectory by mutableStateOf<List<BloodEntry>>(emptyList())
+        private set
+    var pendingMembers by mutableStateOf<List<PendingMember>>(emptyList())
+        private set
+    var cardHistory by mutableStateOf<List<HistoryEntry>>(emptyList())
+        private set
+    var cardDevices by mutableStateOf<List<DeviceEntry>>(emptyList())
         private set
     private var contactsOpenCounted = false
 
@@ -572,6 +589,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 featureReports = s.optBoolean("feature_reports", true),
                 featureNotices = s.optBoolean("feature_notices", true),
                 featureContacts = s.optBoolean("feature_contacts", true),
+                featureMemberApproval = s.optBoolean("feature_member_approval", true),
                 supportWhatsapp = s.optString("support_whatsapp", ""),
                 supportEmail = s.optString("support_email", ""),
                 minVersionUser = s.optInt("min_version_user", 0),
@@ -645,6 +663,14 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     private suspend fun enter(p: Profile) {
         profile = p
+        if (p.status == "PENDING") {
+            screen = Screen.PendingApprovalPage
+            return
+        }
+        if (p.status == "REJECTED") {
+            screen = Screen.AccessDenied
+            return
+        }
         // The Developer app opens only for the DEVELOPER role.
         if (developerApp && p.role != Role.DEVELOPER) {
             screen = Screen.AccessDenied
@@ -679,6 +705,13 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             }
         }
         screen = Screen.Home
+        try {
+            val app = getApplication<Application>()
+            val androidId = android.provider.Settings.Secure.getString(app.contentResolver, android.provider.Settings.Secure.ANDROID_ID) ?: ""
+            if (androidId.isNotBlank()) safetyRepo.registerDevice(androidId, android.os.Build.MODEL ?: "")
+        } catch (e: Exception) {
+            // Device registration retries on the next open.
+        }
         if (p.role == Role.MEMBER) {
             try {
                 applyProfileStatus(profileRepo.myStatus())
@@ -1282,11 +1315,54 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    fun openBlood() {
+        go(Screen.BloodPage)
+        launchSafe { bloodDirectory = safetyRepo.bloodDirectory() }
+    }
+
+    fun sendEmergency(kind: String, note: String) {
+        launchSafe {
+            safetyRepo.sendEmergency(kind, note)
+            note("জরুরি বার্তা অ্যাডমিনদের কাছে পাঠানো হয়েছে।")
+        }
+    }
+
+    fun loadPendingMembers() {
+        if (profile?.role == Role.MEMBER) return
+        launchSafe { pendingMembers = safetyRepo.pendingMembers() }
+    }
+
+    fun approveMember(memberId: String, approve: Boolean, reason: String) {
+        launchSafe {
+            safetyRepo.approveMember(memberId, approve, reason)
+            pendingMembers = safetyRepo.pendingMembers()
+            loadProfileOverview()
+            note(if (approve) "সদস্য অনুমোদিত হয়েছে।" else "সদস্যের আবেদন বাতিল করা হয়েছে।")
+        }
+    }
+
+    fun restoreProfileVersion(historyId: String) {
+        val memberId = cardProfile?.id ?: return
+        launchSafe {
+            safetyRepo.restoreProfile(memberId, historyId)
+            cardProfile = profileRepo.adminProfile(memberId)
+            cardHistory = safetyRepo.profileHistory(memberId)
+            loadProfileOverview()
+            note("প্রোফাইল আগের সংস্করণে ফেরানো হয়েছে।")
+        }
+    }
+
     fun openProfileCard(memberId: String) {
         cardProfile = null
+        cardHistory = emptyList()
+        cardDevices = emptyList()
         go(Screen.ProfileCardPage)
         launchSafe {
             cardProfile = if (memberId == profile?.id) profileRepo.myStatus() else profileRepo.adminProfile(memberId)
+            if (profile?.role != Role.MEMBER) {
+                cardHistory = safetyRepo.profileHistory(memberId)
+                cardDevices = safetyRepo.memberDevices(memberId)
+            }
         }
     }
 

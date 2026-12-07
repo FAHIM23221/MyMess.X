@@ -5,6 +5,8 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -155,6 +157,8 @@ fun ProfileCardScreen(vm: AppViewModel) {
     val card = vm.cardProfile
     val isAdminViewer = me.role != Role.MEMBER
     var rejectFor by remember { mutableStateOf(false) }
+    var historyFor by remember { mutableStateOf<com.messerp.app.data.HistoryEntry?>(null) }
+    var restoreFor by remember { mutableStateOf<com.messerp.app.data.HistoryEntry?>(null) }
 
     AppScaffold(vm, 0, "প্রোফাইল কার্ড", if (isAdminViewer) "অ্যাডমিন" else "আমার তথ্য") {
         MessageText(vm)
@@ -188,14 +192,48 @@ fun ProfileCardScreen(vm: AppViewModel) {
                 KeyValue("অভিভাবক", "ছাড় দেওয়া হয়েছে")
             } else {
                 KeyValue("বাবা", listOfNotNull(card.fatherName, card.fatherPhone?.let { Money.bn(it) }).joinToString(" · ").ifBlank { "—" })
+                card.fatherPhone?.let { CallButtons(it) }
                 KeyValue("মা", listOfNotNull(card.motherName, card.motherPhone?.let { Money.bn(it) }).joinToString(" · ").ifBlank { "—" })
+                card.motherPhone?.let { CallButtons(it) }
             }
+            card.emergencyPhone?.let { CallButtons(it) }
             KeyValue("পেশা / প্রতিষ্ঠান", card.occupation ?: "—")
             KeyValue("যোগদান", Dates.bnDate(card.joinDate))
             KeyValue("অবস্থা", if (card.status == "ACTIVE") "সক্রিয়" else card.status)
         }
         PrimaryButton("কার্ড PDF ডাউনলোড", !vm.busy) { vm.downloadProfileCard() }
         OutlinedButton(onClick = { vm.shareProfileCard() }, enabled = !vm.busy, modifier = Modifier.fillMaxWidth()) { Text("কার্ড শেয়ার করুন") }
+        if (isAdminViewer) {
+            SectionTitle("ডিভাইস")
+            if (vm.cardDevices.isEmpty()) {
+                Text("কোনো ডিভাইসের তথ্য নেই।", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            vm.cardDevices.forEach { d ->
+                KeyValue(d.model ?: "অজানা ফোন", "শেষ ব্যবহার: " + (d.lastSeen?.let { Dates.bnDateTime(it) } ?: "—"))
+            }
+            SectionTitle("আগের সংস্করণ (ব্যাকআপ)")
+            Text(
+                "প্রোফাইল বদলালেই আগের সংস্করণ এখানে ব্যাকআপ হয়ে থাকে — কিছুই হারায় না। যেকোনো সংস্করণ দেখে প্রয়োজনে ফিরিয়েও আনা যায়।",
+                fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            if (vm.cardHistory.isEmpty()) {
+                Text("এখনো কোনো আগের সংস্করণ নেই।", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            vm.cardHistory.forEach { h ->
+                AppCard {
+                    Text(
+                        (h.changedAt?.let { Dates.bnDateTime(it) } ?: "") +
+                            (h.changedByName?.let { " · বদলেছেন: $it" } ?: ""),
+                        fontWeight = FontWeight.SemiBold, fontSize = 13.sp
+                    )
+                    Text(
+                        listOfNotNull(h.snapshot.roomNo?.let { "রুম $it" }, h.snapshot.bloodGroup, h.snapshot.fatherPhone?.let { "বাবা " + Money.bn(it) }, h.snapshot.motherPhone?.let { "মা " + Money.bn(it) }).joinToString(" · ").ifBlank { "বিস্তারিত দেখুন" },
+                        fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    OutlinedButton(onClick = { historyFor = h }, modifier = Modifier.fillMaxWidth()) { Text("এই সংস্করণ দেখুন") }
+                }
+            }
+        }
         if (isAdminViewer && card.role == Role.MEMBER && card.id != me.id) {
             SectionTitle("ছবি যাচাই")
             if (card.photoOk) {
@@ -209,6 +247,47 @@ fun ProfileCardScreen(vm: AppViewModel) {
         }
     }
 
+    historyFor?.let { h ->
+        val s = h.snapshot
+        AlertDialog(
+            onDismissRequest = { historyFor = null },
+            title = { Text("আগের সংস্করণ") },
+            text = {
+                Column(modifier = Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    AvatarCircle(vm, s.avatarUrl, s.fullName, 72.dp)
+                    KeyValue("নাম", s.fullName)
+                    KeyValue("ফোন", Money.bn(s.phone))
+                    KeyValue("রুম / সিট", listOfNotNull(s.roomNo, s.seatNo).joinToString(" / ").ifBlank { "—" })
+                    KeyValue("জন্ম তারিখ", s.dateOfBirth?.let { Dates.bnDate(it) } ?: "—")
+                    KeyValue("রক্তের গ্রুপ", s.bloodGroup ?: "—")
+                    KeyValue("স্থায়ী ঠিকানা", s.permanentAddress ?: "—")
+                    KeyValue("জরুরি যোগাযোগ", listOfNotNull(s.emergencyName, s.emergencyRelation, s.emergencyPhone?.let { Money.bn(it) }).joinToString(" · ").ifBlank { "—" })
+                    KeyValue("বাবা", listOfNotNull(s.fatherName, s.fatherPhone?.let { Money.bn(it) }).joinToString(" · ").ifBlank { "—" })
+                    KeyValue("মা", listOfNotNull(s.motherName, s.motherPhone?.let { Money.bn(it) }).joinToString(" · ").ifBlank { "—" })
+                    KeyValue("পেশা / প্রতিষ্ঠান", s.occupation ?: "—")
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { restoreFor = h; historyFor = null }) { Text("এই সংস্করণে ফিরিয়ে আনুন") }
+            },
+            dismissButton = {
+                TextButton(onClick = { historyFor = null }) { Text("বন্ধ করুন") }
+            }
+        )
+    }
+    restoreFor?.let { h ->
+        AlertDialog(
+            onDismissRequest = { restoreFor = null },
+            title = { Text("নিশ্চিত করুন") },
+            text = { Text("প্রোফাইল এই আগের সংস্করণে ফিরিয়ে আনা হবে। বর্তমান সংস্করণটিও ব্যাকআপে থেকে যাবে, তাই ভুল হলে আবার ফেরানো যাবে।") },
+            confirmButton = {
+                TextButton(onClick = { vm.restoreProfileVersion(h.id); restoreFor = null }) { Text("ফিরিয়ে আনুন") }
+            },
+            dismissButton = {
+                TextButton(onClick = { restoreFor = null }) { Text("বাতিল") }
+            }
+        )
+    }
     if (rejectFor && card != null) {
         ReasonDialog(
             "ছবি বাতিলের কারণ",

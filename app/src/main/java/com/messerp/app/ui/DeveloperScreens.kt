@@ -111,6 +111,9 @@ fun DeveloperContent(vm: AppViewModel, me: Profile) {
         ToggleRow("কন্টাক্ট শেয়ার", "বন্ধ থাকলে ইউজার ও Admin অ্যাপে কন্টাক্ট শেয়ারের অনুরোধ আসবে না; আগের শেয়ার করা কন্টাক্ট দেখা যাবে", s.featureContacts, !vm.busy) { on ->
             vm.updateDeveloperSettings(JSONObject().put("feature_contacts", on))
         }
+        ToggleRow("সদস্য অনুমোদন", "চালু থাকলে নতুন সদস্যকে অ্যাডমিনের অনুমোদন নিতে হবে; বন্ধ থাকলে রেজিস্ট্রেশনেই অ্যাকাউন্ট চালু হবে", s.featureMemberApproval, !vm.busy) { on ->
+            vm.updateDeveloperSettings(JSONObject().put("feature_member_approval", on))
+        }
     }
 
     SectionTitle("ঘোষণা")
@@ -168,6 +171,9 @@ fun DeveloperContent(vm: AppViewModel, me: Profile) {
     ReadyRow("লিডারবোর্ড") { vm.openLeaderboard() }
     ReadyRow("পরামর্শ ও অভিযোগ") { vm.openFeedback() }
     ReadyRow("অডিট লগ") { vm.openAudit() }
+    ReadyRow("রক্তের গ্রুপ") { vm.openBlood() }
+
+    PendingApprovalsSection(vm)
 
     SectionTitle("সদস্য ও অ্যাকাউন্ট")
     DeveloperMembers(vm, me)

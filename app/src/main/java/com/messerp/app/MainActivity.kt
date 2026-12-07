@@ -50,7 +50,9 @@ import com.messerp.app.ui.MealScreen
 import com.messerp.app.ui.MessTheme
 import com.messerp.app.ui.ContactsAskDialog
 import com.messerp.app.ui.ContactsGateScreen
+import com.messerp.app.ui.BloodScreen
 import com.messerp.app.ui.MemberContactsScreen
+import com.messerp.app.ui.PendingApprovalScreen
 import com.messerp.app.ui.ProfileCardScreen
 import com.messerp.app.ui.ProfileCompleteScreen
 import com.messerp.app.ui.ProfileScreen
@@ -215,6 +217,14 @@ class MainActivity : ComponentActivity() {
                         Screen.ContactsGatePage -> {
                             BackHandler { }
                             ContactsGateScreen(vm)
+                        }
+                        Screen.BloodPage -> {
+                            BackHandler { vm.go(Screen.Home) }
+                            BloodScreen(vm)
+                        }
+                        Screen.PendingApprovalPage -> {
+                            BackHandler { }
+                            PendingApprovalScreen(vm)
                         }
                     }
                 }

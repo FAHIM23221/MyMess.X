@@ -190,6 +190,18 @@ fun MemberContent(vm: AppViewModel, p: Profile) {
             )
         }
     }
+    var emergencyOpen by remember { mutableStateOf(false) }
+    AppCard {
+        Text("জরুরি সাহায্য দরকার?", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.error)
+        Text("অসুস্থ, দুর্ঘটনা বা বিপদে পড়লে এক ট্যাপে অ্যাডমিনদের জানান।", fontSize = 13.sp)
+        OutlinedButton(onClick = { emergencyOpen = true }, enabled = !vm.busy, modifier = Modifier.fillMaxWidth()) {
+            Text("জরুরি সাহায্য চান")
+        }
+        OutlinedButton(onClick = { vm.openBlood() }, enabled = !vm.busy, modifier = Modifier.fillMaxWidth()) {
+            Text("রক্তের গ্রুপ খুঁজুন")
+        }
+    }
+    if (emergencyOpen) EmergencyDialog(vm) { emergencyOpen = false }
     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         val lg = vm.myLedger
         val bal = when {
@@ -291,6 +303,10 @@ fun AccessDeniedScreen(vm: AppViewModel) {
         Text("অ্যাক্সেস নেই", fontSize = 24.sp, fontWeight = FontWeight.Bold)
         Text(
             when {
+                p?.status == "REJECTED" ->
+                    "আপনার সদস্য আবেদন বাতিল করা হয়েছে। বিস্তারিত জানতে মেস অ্যাডমিনের সঙ্গে যোগাযোগ করুন।"
+                p?.status == "SUSPENDED" ->
+                    "আপনার অ্যাকাউন্ট স্থগিত করা হয়েছে। বিস্তারিত জানতে মেস অ্যাডমিনের সঙ্গে যোগাযোগ করুন।"
                 vm.developerApp ->
                     "এই অ্যাপটি (MyMess Developer) শুধু ডেভেলপারের জন্য। আপনার অ্যাকাউন্টে ডেভেলপার অ্যাক্সেস নেই।"
                 vm.mainAdminApp && p?.role == Role.DEVELOPER ->
@@ -352,6 +368,7 @@ fun AdminContent(vm: AppViewModel, me: Profile, isMain: Boolean) {
     var developerFor by remember { mutableStateOf<Pair<Profile, Boolean>?>(null) }
     val active = vm.members.count { it.isActive }
 
+    PendingApprovalsSection(vm)
     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         StatCard("সক্রিয় সদস্য", "$active", Modifier.weight(1f))
         StatCard("মোট সদস্য", "${vm.members.size}", Modifier.weight(1f))
@@ -372,6 +389,10 @@ fun AdminContent(vm: AppViewModel, me: Profile, isMain: Boolean) {
         }
     }
 
+    AppCard(modifier = Modifier.clickable { vm.openBlood() }) {
+        Text("রক্তের গ্রুপ খুঁজুন", fontWeight = FontWeight.Bold)
+        Text("জরুরি রক্তের প্রয়োজনে গ্রুপ অনুযায়ী সদস্যের তালিকা ও কল।", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
     vm.dueBoard?.let { b ->
         if (b.policy.configured) {
             StatCard(

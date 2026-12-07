@@ -49,6 +49,30 @@ object Dates {
     )
 
     /** "2026-10-25" -> "২৫ অক্টোবর ২০২৬" */
+    /** ISO timestamp (UTC) -> Bengali date + time in Dhaka, e.g. ৭ ডিসেম্বর ২০২৬, বিকাল ৩:৩০. */
+    fun bnDateTime(iso: String): String {
+        return try {
+            val instant = java.time.Instant.parse(iso)
+            val local = instant.atZone(java.time.ZoneId.of("Asia/Dhaka"))
+            val datePart = bnDate(format(local.year, local.monthValue, local.dayOfMonth))
+            var hour = local.hour
+            val period = when {
+                hour < 5 -> "রাত"
+                hour < 12 -> "সকাল"
+                hour < 15 -> "দুপুর"
+                hour < 18 -> "বিকাল"
+                hour < 20 -> "সন্ধ্যা"
+                else -> "রাত"
+            }
+            hour %= 12
+            if (hour == 0) hour = 12
+            val timePart = Money.bn(String.format(Locale.US, "%d:%02d", hour, local.minute))
+            "$datePart, $period $timePart"
+        } catch (e: Exception) {
+            iso.take(10)
+        }
+    }
+
     fun bnDate(date: String): String {
         val p = date.split("-")
         if (p.size != 3) return Money.bn(date)
