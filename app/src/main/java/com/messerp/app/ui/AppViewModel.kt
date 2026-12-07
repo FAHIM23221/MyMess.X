@@ -208,6 +208,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     var screen by mutableStateOf<Screen>(Screen.Splash)
         private set
     var profile by mutableStateOf<Profile?>(null)
+        private set
     var profileStatus by mutableStateOf<MemberProfile?>(null)
         private set
     var cardProfile by mutableStateOf<MemberProfile?>(null)
@@ -217,7 +218,6 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     var gateLocked by mutableStateOf(false)
         private set
     var gateDeadlineMs by mutableStateOf(0L)
-        private set
         private set
     var busy by mutableStateOf(false)
         private set
