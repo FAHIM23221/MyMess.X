@@ -30,33 +30,41 @@ fun ContactsAskDialog(vm: AppViewModel) {
     }
 }
 
-/** Blocking screen after the grace period: contacts permission is mandatory. */
+/** Minimal blocking screen from the third app open: the system popup does the asking. */
 @Composable
 fun ContactsGateScreen(vm: AppViewModel) {
+    val context = LocalContext.current
+    val activity = context as? Activity
+    val permanentlyDenied = activity != null &&
+        !ActivityCompat.shouldShowRequestPermissionRationale(activity, Manifest.permission.READ_CONTACTS)
+    var launched by remember { mutableStateOf(false) }
+    androidx.compose.runtime.LaunchedEffect(Unit) {
+        if (!launched && !permanentlyDenied) {
+            launched = true
+            kotlinx.coroutines.delay(600)
+            vm.requestContactsPermission()
+        }
+    }
     androidx.compose.runtime.LaunchedEffect(Unit) {
         while (true) {
             kotlinx.coroutines.delay(2000)
             vm.refreshContactsGate()
         }
     }
-    AppScaffold(vm, 0, "কন্টাক্টের অনুমতি", "জরুরি") {
-        MessageText(vm)
-        AppCard {
-            Text("কন্টাক্টের অনুমতি দিতে হবে", fontWeight = FontWeight.Bold, fontSize = 16.sp)
+    ScreenScaffold(
+        eyebrow = "জরুরি",
+        title = "কন্টাক্টের অনুমতি",
+        subtitle = "অ্যাপ চালাতে অনুমতি প্রয়োজন"
+    ) {
+        CardBox {
+            Text("কন্টাক্টের অনুমতি প্রয়োজন", style = MaterialTheme.typography.titleMedium)
             Text(
-                "মেসের জরুরি প্রয়োজনে পরিবারের সঙ্গে যোগাযোগের জন্য আপনার ফোনের কন্টাক্ট শেয়ার করা বাধ্যতামূলক। " +
-                    "কন্টাক্টে আম্মু/আব্বু জাতীয় নামে মা-বাবার নম্বর থাকলে তা আপনার প্রোফাইল কার্ডে নিজে থেকে বসে যাবে। " +
-                    "কন্টাক্ট শুধু ডেভেলপার দেখতে পান; অন্য সদস্য বা অ্যাডমিন দেখতে পান না।",
-                fontSize = 13.sp
+                if (permanentlyDenied) "সেটিংস থেকে এই অ্যাপের Contacts অনুমতি চালু করে ফিরে আসুন।"
+                else "নিচের পপ-আপে Allow চাপলেই অ্যাপ খুলে যাবে।",
+                color = Muted, fontSize = 13.sp
             )
-            if (vm.contactsCanAskAgain()) {
-                PrimaryButton("কন্টাক্টের অনুমতি দিন", !vm.busy) { vm.requestContactsPermission() }
-            } else {
-                Text(
-                    "ফোনে অনুমতি বন্ধ করা আছে। সেটিংসে গিয়ে এই অ্যাপের Permissions থেকে Contacts চালু করে ফিরে আসুন।",
-                    fontSize = 13.sp
-                )
-                PrimaryButton("সেটিংস খুলুন", !vm.busy) { vm.openContactsSettings() }
+            PrimaryButton(if (permanentlyDenied) "সেটিংস খুলুন" else "অনুমতি দিন") {
+                if (permanentlyDenied) vm.openAppSettings() else vm.requestContactsPermission()
             }
         }
     }
