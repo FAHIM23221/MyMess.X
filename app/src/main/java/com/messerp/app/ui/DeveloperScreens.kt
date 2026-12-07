@@ -184,6 +184,7 @@ private fun DeveloperMembers(vm: AppViewModel, me: Profile) {
     var newPassword by rememberSaveable { mutableStateOf("") }
     var newIsMain by rememberSaveable { mutableStateOf(true) }
     var newReason by rememberSaveable { mutableStateOf("") }
+    LaunchedEffect(Unit) { vm.loadProfileOverview() }
     AppCard {
         Text("নতুন অ্যাডমিন অ্যাকাউন্ট", fontWeight = FontWeight.Bold)
         Text(
@@ -238,6 +239,13 @@ private fun DeveloperMembers(vm: AppViewModel, me: Profile) {
                     when (m.status) { "ACTIVE" -> "সক্রিয়"; "DEPARTED" -> "মেস ছেড়েছেন"; else -> "স্থগিত" },
                     positive = m.isActive
                 )
+                if (m.role == Role.MEMBER) {
+                    val ov = vm.profileOverview[m.id]
+                    if (ov != null) StatusChip(if (ov.complete) "প্রোফাইল সম্পূর্ণ" else "প্রোফাইল অসম্পূর্ণ", positive = ov.complete)
+                }
+            }
+            if (m.role == Role.MEMBER) {
+                OutlinedButton(onClick = { vm.openProfileCard(m.id) }) { Text("প্রোফাইল কার্ড দেখুন") }
             }
             if (m.id != me.id && m.status != "DEPARTED") {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {

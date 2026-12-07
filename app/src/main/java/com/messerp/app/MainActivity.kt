@@ -48,6 +48,8 @@ import com.messerp.app.ui.ManagersScreen
 import com.messerp.app.ui.MonthCloseScreen
 import com.messerp.app.ui.MealScreen
 import com.messerp.app.ui.MessTheme
+import com.messerp.app.ui.ProfileCardScreen
+import com.messerp.app.ui.ProfileCompleteScreen
 import com.messerp.app.ui.ProfileScreen
 import com.messerp.app.ui.RegisterScreen
 import com.messerp.app.ui.Screen
@@ -180,6 +182,14 @@ class MainActivity : ComponentActivity() {
                         Screen.ProfileScreen -> {
                             BackHandler { vm.go(Screen.Home) }
                             ProfileScreen(vm)
+                        }
+                        Screen.ProfileCompletePage -> {
+                            BackHandler { if (!vm.gateLocked) vm.go(Screen.Home) }
+                            ProfileCompleteScreen(vm)
+                        }
+                        Screen.ProfileCardPage -> {
+                            BackHandler { vm.go(Screen.Home) }
+                            ProfileCardScreen(vm)
                         }
                     }
                 }

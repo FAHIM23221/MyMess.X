@@ -167,6 +167,29 @@ fun MyInfoCard(vm: AppViewModel, p: Profile) {
 @Composable
 fun MemberContent(vm: AppViewModel, p: Profile) {
     val mine = vm.summary?.members?.firstOrNull { it.id == p.id }
+    val pst = vm.profileStatus
+    if (pst != null && !pst.complete) {
+        var nowMs by remember { mutableStateOf(System.currentTimeMillis()) }
+        LaunchedEffect(pst.complete) {
+            while (true) {
+                nowMs = System.currentTimeMillis()
+                vm.checkProfileGate()
+                kotlinx.coroutines.delay(1000)
+            }
+        }
+        val remainSec = ((vm.gateDeadlineMs - nowMs) / 1000).coerceAtLeast(0)
+        AppCard(modifier = Modifier.clickable { vm.openProfileComplete() }) {
+            Text("⚠️ প্রোফাইল সম্পূর্ণ করা জরুরি", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.error)
+            Text(
+                "বাকি আছে: " + pst.missing.joinToString(", ") { com.messerp.app.data.missingLabel(it) },
+                fontSize = 13.sp
+            )
+            Text(
+                "আর " + Money.bn((remainSec / 60).toString()) + " মিনিট " + Money.bn((remainSec % 60).toString()) + " সেকেন্ড পর অ্যাপ বন্ধ হয়ে শুধু প্রোফাইল সম্পূর্ণ করার পাতা দেখাবে। এখনই সম্পূর্ণ করুন।",
+                fontSize = 13.sp, color = MaterialTheme.colorScheme.error
+            )
+        }
+    }
     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         val lg = vm.myLedger
         val bal = when {
@@ -337,6 +360,17 @@ fun AdminContent(vm: AppViewModel, me: Profile, isMain: Boolean) {
         StatCard("এ মাসের বাজার খরচ", vm.summary?.let { Money.format(it.totalExpenseMinor) } ?: "—", Modifier.weight(1f))
         StatCard("মোট বকেয়া", vm.dues?.let { Money.format(it.totalDueMinor) } ?: "—", Modifier.weight(1f))
     }
+    LaunchedEffect(Unit) { vm.loadProfileOverview() }
+    val incompleteCount = vm.profileOverview.values.count { !it.complete }
+    if (incompleteCount > 0) {
+        AppCard {
+            Text("প্রোফাইল অসম্পূর্ণ: " + Money.bn(incompleteCount.toString()) + " জন", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.error)
+            Text("এই সদস্যদের ছবি বা বাধ্যতামূলক তথ্য বাকি আছে। সদস্য তালিকায় প্রত্যেকের কার্ডে দেখা যাবে।", fontSize = 13.sp)
+            OutlinedButton(onClick = { vm.remindIncompleteProfiles() }, enabled = !vm.busy, modifier = Modifier.fillMaxWidth()) {
+                Text("সবাইকে স্মরণ পাঠান")
+            }
+        }
+    }
 
     vm.dueBoard?.let { b ->
         if (b.policy.configured) {
@@ -444,6 +478,13 @@ fun AdminContent(vm: AppViewModel, me: Profile, isMain: Boolean) {
                     when (m.status) { "ACTIVE" -> "সক্রিয়"; "DEPARTED" -> "মেস ছেড়েছেন"; else -> "স্থগিত" },
                     positive = m.isActive
                 )
+                if (m.role == Role.MEMBER) {
+                    val ov = vm.profileOverview[m.id]
+                    if (ov != null) StatusChip(if (ov.complete) "প্রোফাইল সম্পূর্ণ" else "প্রোফাইল অসম্পূর্ণ", positive = ov.complete)
+                }
+            }
+            if (m.role == Role.MEMBER) {
+                OutlinedButton(onClick = { vm.openProfileCard(m.id) }) { Text("প্রোফাইল কার্ড দেখুন") }
             }
             val canReset = m.id != me.id && m.role != Role.DEVELOPER && (m.role == Role.MEMBER || vm.developerApp)
             if (canReset || m.role == Role.MEMBER) {
@@ -649,6 +690,10 @@ fun ProfileScreen(vm: AppViewModel) {
             }
         }
         SectionTitle("সেটিংস")
+        if (p.role == Role.MEMBER) {
+            ReadyRow("আমার প্রোফাইল কার্ড") { vm.openProfileCard(p.id) }
+            ReadyRow(if (vm.profileStatus?.complete == true) "প্রোফাইল তথ্য হালনাগাদ" else "প্রোফাইল সম্পূর্ণ করুন") { vm.openProfileComplete() }
+        }
         ReadyRow("পাসওয়ার্ড বদল") { vm.openChangePassword() }
         ReadyRow("অ্যাক্সেস রিফ্রেশ") { vm.restore() }
         Text(

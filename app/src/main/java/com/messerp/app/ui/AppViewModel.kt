@@ -66,7 +66,11 @@ import com.messerp.app.data.MealSummary
 import com.messerp.app.data.MemberLedger
 import com.messerp.app.data.Fine
 import com.messerp.app.data.MemberRice
+import com.messerp.app.data.MemberProfile
 import com.messerp.app.data.MonthCloseRepository
+import com.messerp.app.data.ProfileCardPdf
+import com.messerp.app.data.ProfileOverviewEntry
+import com.messerp.app.data.ProfileRepository
 import com.messerp.app.data.MonthLock
 import com.messerp.app.data.DepartureRepository
 import com.messerp.app.data.Leaderboard
@@ -129,6 +133,8 @@ sealed interface Screen {
     data object DeparturePage : Screen
     data object LeaderboardPage : Screen
     data object ChangePasswordPage : Screen
+    data object ProfileCompletePage : Screen
+    data object ProfileCardPage : Screen
     data object AccessDenied : Screen
     data object Maintenance : Screen
     data object UpdateRequired : Screen
@@ -160,6 +166,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     private val meals = MealRepository(auth)
     private val ledgerRepo = LedgerRepository(auth)
     private val avatars = AvatarRepository(auth)
+    private val profileRepo = ProfileRepository(auth)
     private val notifs = NotificationRepository(auth)
     private val pushRepo = PushRepository(auth)
     private val mgrRepo = ManagerRepository(auth)
@@ -201,6 +208,16 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     var screen by mutableStateOf<Screen>(Screen.Splash)
         private set
     var profile by mutableStateOf<Profile?>(null)
+    var profileStatus by mutableStateOf<MemberProfile?>(null)
+        private set
+    var cardProfile by mutableStateOf<MemberProfile?>(null)
+        private set
+    var profileOverview by mutableStateOf<Map<String, ProfileOverviewEntry>>(emptyMap())
+        private set
+    var gateLocked by mutableStateOf(false)
+        private set
+    var gateDeadlineMs by mutableStateOf(0L)
+        private set
         private set
     var busy by mutableStateOf(false)
         private set
@@ -411,6 +428,10 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun go(target: Screen) {
+        if (gateLocked && target != Screen.ProfileCompletePage) {
+            screen = Screen.ProfileCompletePage
+            return
+        }
         if (target in developerOnlyScreens && uiRole != Role.DEVELOPER) {
             note("এই প্যানেল শুধু ডেভেলপারের জন্য (MyMess Developer অ্যাপ)।")
             return
@@ -620,6 +641,13 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             }
         }
         screen = Screen.Home
+        if (p.role == Role.MEMBER) {
+            try {
+                applyProfileStatus(profileRepo.myStatus())
+            } catch (e: Exception) {
+                // The completion banner appears once the server answers.
+            }
+        }
         startNotifications()
         conversations = chatStore.loadConversations(p.id)
         viewModelScope.launch {
@@ -1140,6 +1168,131 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    // ---- Mandatory profile completion (2-minute grace, then blocking gate) ----
+
+    private fun applyProfileStatus(st: MemberProfile) {
+        profileStatus = st
+        val p = profile ?: return
+        if (p.role != Role.MEMBER) return
+        val key = "gate_first_seen_" + p.id
+        if (st.complete) {
+            settingsPrefs.edit().remove(key).apply()
+            gateLocked = false
+            gateDeadlineMs = 0L
+            return
+        }
+        var firstSeen = settingsPrefs.getLong(key, 0L)
+        if (firstSeen == 0L) {
+            firstSeen = System.currentTimeMillis()
+            settingsPrefs.edit().putLong(key, firstSeen).apply()
+        }
+        gateDeadlineMs = firstSeen + 120_000L
+        checkProfileGate()
+    }
+
+    fun checkProfileGate() {
+        val st = profileStatus ?: return
+        if (profile?.role != Role.MEMBER || st.complete) return
+        if (gateDeadlineMs > 0L && System.currentTimeMillis() >= gateDeadlineMs) {
+            gateLocked = true
+            if (screen != Screen.ProfileCompletePage && screen != Screen.Splash) {
+                screen = Screen.ProfileCompletePage
+            }
+        }
+    }
+
+    fun loadProfileStatus() {
+        if (profile?.role != Role.MEMBER) return
+        launchSafe { applyProfileStatus(profileRepo.myStatus()) }
+    }
+
+    fun openProfileComplete() {
+        go(Screen.ProfileCompletePage)
+    }
+
+    fun saveProfileDetails(
+        dateOfBirth: String, bloodGroup: String, permanentAddress: String,
+        emergencyName: String, emergencyPhone: String, emergencyRelation: String,
+        occupation: String, roomNo: String, seatNo: String,
+        fatherName: String, fatherPhone: String, motherName: String, motherPhone: String
+    ) {
+        launchSafe {
+            val st = profileRepo.updateDetails(
+                dateOfBirth.ifBlank { null }, bloodGroup,
+                permanentAddress, emergencyName, Validators.normalizePhone(emergencyPhone),
+                emergencyRelation, occupation, roomNo, seatNo,
+                fatherName, Validators.normalizePhone(fatherPhone),
+                motherName, Validators.normalizePhone(motherPhone)
+            )
+            applyProfileStatus(st)
+            if (st.complete) {
+                note("প্রোফাইল সম্পূর্ণ হয়েছে। ধন্যবাদ!")
+                screen = Screen.Home
+            } else {
+                note("তথ্য সংরক্ষিত হয়েছে। বাকি আছে: " + st.missing.joinToString(", ") { com.messerp.app.data.missingLabel(it) })
+            }
+        }
+    }
+
+    fun openProfileCard(memberId: String) {
+        cardProfile = null
+        go(Screen.ProfileCardPage)
+        launchSafe {
+            cardProfile = if (memberId == profile?.id) profileRepo.myStatus() else profileRepo.adminProfile(memberId)
+        }
+    }
+
+    fun loadProfileOverview() {
+        if (profile?.role == Role.MEMBER) return
+        launchSafe { profileOverview = profileRepo.overview() }
+    }
+
+    fun adminSetPhotoOk(memberId: String, ok: Boolean, reason: String) {
+        launchSafe {
+            profileRepo.setPhotoOk(memberId, ok, reason)
+            cardProfile = profileRepo.adminProfile(memberId)
+            profileOverview = profileRepo.overview()
+            note(if (ok) "ছবি ঠিক হিসেবে চিহ্নিত হয়েছে।" else "ছবি বাতিল হয়েছে। সদস্যকে নতুন ছবি দিতে বলা হয়েছে।")
+        }
+    }
+
+    fun remindIncompleteProfiles() {
+        launchSafe {
+            val n = profileRepo.remindIncomplete()
+            note(if (n == 0) "সবার প্রোফাইল সম্পূর্ণ।" else "$n জন সদস্যকে প্রোফাইল সম্পূর্ণ করার স্মরণ পাঠানো হয়েছে।")
+        }
+    }
+
+    private suspend fun profileCardBytes(): Pair<String, ByteArray>? {
+        val card = cardProfile ?: return null
+        val photo = card.avatarUrl?.let { avatars.fetch(it) }
+        val bytes = ProfileCardPdf.build(card, appSettings.messName, photo)
+        return ("ProfileCard-" + card.memberCode + ".pdf") to bytes
+    }
+
+    fun downloadProfileCard() {
+        launchSafe {
+            val (name, bytes) = profileCardBytes() ?: return@launchSafe
+            val saved = withContext(Dispatchers.IO) { ReceiptPdf.saveToDownloads(getApplication<Application>(), name, bytes) }
+            if (saved) note("প্রোফাইল কার্ড Downloads ফোল্ডারে সংরক্ষিত হয়েছে: $name")
+            else error("এই Android সংস্করণে সরাসরি সংরক্ষণ সম্ভব নয়। শেয়ার বাটন ব্যবহার করুন।")
+        }
+    }
+
+    fun shareProfileCard() {
+        launchSafe {
+            val (name, bytes) = profileCardBytes() ?: return@launchSafe
+            val uri = withContext(Dispatchers.IO) { ReceiptPdf.cacheUri(getApplication<Application>(), name, bytes) }
+            val send = Intent(Intent.ACTION_SEND).apply {
+                type = "application/pdf"
+                putExtra(Intent.EXTRA_STREAM, uri)
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            }
+            val chooser = Intent.createChooser(send, "প্রোফাইল কার্ড শেয়ার করুন").apply { addFlags(Intent.FLAG_ACTIVITY_NEW_TASK) }
+            getApplication<Application>().startActivity(chooser)
+        }
+    }
+
     fun uploadAvatar(uri: Uri) {
         val p = profile ?: return
         launchSafe {
@@ -1147,6 +1300,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 ?: throw AuthException("ছবি পড়া যায়নি। অন্য ছবি বেছে নিন।")
             val path = avatars.upload(p.id, bytes)
             profile = p.copy(avatarUrl = path)
+            if (p.role == Role.MEMBER) {
+                try { applyProfileStatus(profileRepo.myStatus()) } catch (e: Exception) { }
+            }
             note("প্রোফাইল ছবি আপডেট হয়েছে।")
         }
     }
@@ -1199,6 +1355,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                     if (uiRole == Role.MEMBER) {
                         dueStatus = dueRepo.myStatus()
                         myDuties = dutyRepo.myDuties()
+                        applyProfileStatus(profileRepo.myStatus())
                     }
                     rotation = dutyRepo.rotation()
                     monthLocks = monthRepo.locks()
@@ -1228,6 +1385,11 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         headlineText = ""
         managerRoles = emptyList()
         managerRows = emptyList()
+        profileStatus = null
+        cardProfile = null
+        profileOverview = emptyMap()
+        gateLocked = false
+        gateDeadlineMs = 0L
         myUtilLedger = null
         activeBook = "MESS"
         transparency = null
