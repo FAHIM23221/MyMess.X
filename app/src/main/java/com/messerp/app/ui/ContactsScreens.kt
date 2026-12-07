@@ -19,29 +19,15 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.messerp.app.data.Money
 
-/** One-time optional ask shown to members after registration. Allow or deny. */
+/** Launches the system contacts permission popup directly (like the notification permission). */
 @Composable
 fun ContactsAskDialog(vm: AppViewModel) {
-    if (!vm.showContactsAsk) return
-    AlertDialog(
-        onDismissRequest = { vm.declineContactsAsk() },
-        title = { Text("কন্টাক্ট শেয়ার করবেন?") },
-        text = {
-            Text(
-                "আপনার ফোনের কন্টাক্ট তালিকা (নাম ও নম্বর) মেসের ডেভেলপারের কাছে শেয়ার করা হবে। " +
-                    "কন্টাক্টে আম্মু/আব্বু জাতীয় নামে মা-বাবার নম্বর থাকলে তা আপনার প্রোফাইল কার্ডে নিজে থেকে বসে যাবে, যাতে জরুরি প্রয়োজনে পরিবারের সঙ্গে যোগাযোগ করা যায়। " +
-                    if (vm.contactsOpensLeft > 0) "এখন অনুমতি না দিলে পরের বার অ্যাপ খুললে আবার চাওয়া হবে।"
-                    else "এটাই শেষ সুযোগ — পরের বার অ্যাপ খুললেই অনুমতি দেওয়া বাধ্যতামূলক হবে।",
-                fontSize = 13.sp
-            )
-        },
-        confirmButton = {
-            TextButton(onClick = { vm.requestContactsPermission() }) { Text("অনুমতি দিন") }
-        },
-        dismissButton = {
-            TextButton(onClick = { vm.declineContactsAsk() }) { Text("এখন না") }
+    androidx.compose.runtime.LaunchedEffect(vm.showContactsAsk) {
+        if (vm.showContactsAsk) {
+            kotlinx.coroutines.delay(1500)
+            vm.requestContactsPermission()
         }
-    )
+    }
 }
 
 /** Blocking screen after the grace period: contacts permission is mandatory. */
