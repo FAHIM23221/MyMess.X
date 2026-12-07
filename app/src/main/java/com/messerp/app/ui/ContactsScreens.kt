@@ -33,11 +33,8 @@ fun ContactsAskDialog(vm: AppViewModel) {
 /** Minimal blocking screen from the third app open: the system popup does the asking. */
 @Composable
 fun ContactsGateScreen(vm: AppViewModel) {
-    val context = LocalContext.current
-    val activity = context as? Activity
-    val permanentlyDenied = activity != null &&
-        !ActivityCompat.shouldShowRequestPermissionRationale(activity, Manifest.permission.READ_CONTACTS)
-    var launched by remember { mutableStateOf(false) }
+    val permanentlyDenied = !vm.contactsCanAskAgain()
+    var launched by rememberSaveable { mutableStateOf(false) }
     androidx.compose.runtime.LaunchedEffect(Unit) {
         if (!launched && !permanentlyDenied) {
             launched = true
@@ -51,20 +48,16 @@ fun ContactsGateScreen(vm: AppViewModel) {
             vm.refreshContactsGate()
         }
     }
-    ScreenScaffold(
-        eyebrow = "জরুরি",
-        title = "কন্টাক্টের অনুমতি",
-        subtitle = "অ্যাপ চালাতে অনুমতি প্রয়োজন"
-    ) {
-        CardBox {
+    AppScaffold(vm, 0, "কন্টাক্টের অনুমতি", "জরুরি") {
+        AppCard {
             Text("কন্টাক্টের অনুমতি প্রয়োজন", style = MaterialTheme.typography.titleMedium)
             Text(
                 if (permanentlyDenied) "সেটিংস থেকে এই অ্যাপের Contacts অনুমতি চালু করে ফিরে আসুন।"
                 else "নিচের পপ-আপে Allow চাপলেই অ্যাপ খুলে যাবে।",
-                color = Muted, fontSize = 13.sp
+                color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp
             )
-            PrimaryButton(if (permanentlyDenied) "সেটিংস খুলুন" else "অনুমতি দিন") {
-                if (permanentlyDenied) vm.openAppSettings() else vm.requestContactsPermission()
+            PrimaryButton(if (permanentlyDenied) "সেটিংস খুলুন" else "অনুমতি দিন", true) {
+                if (permanentlyDenied) vm.openContactsSettings() else vm.requestContactsPermission()
             }
         }
     }
