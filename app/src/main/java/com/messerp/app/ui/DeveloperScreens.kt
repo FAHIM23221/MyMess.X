@@ -108,6 +108,9 @@ fun DeveloperContent(vm: AppViewModel, me: Profile) {
         ToggleRow("লিডারবোর্ড", "বন্ধ থাকলে শুধু অ্যাডমিন পূর্বরূপ দেখেন", vm.leaderboard, !vm.busy) { on ->
             vm.toggleLeaderboard(on)
         }
+        ToggleRow("কন্টাক্ট শেয়ার", "বন্ধ থাকলে ইউজার ও Admin অ্যাপে কন্টাক্ট শেয়ারের অনুরোধ আসবে না; আগের শেয়ার করা কন্টাক্ট দেখা যাবে", s.featureContacts, !vm.busy) { on ->
+            vm.updateDeveloperSettings(JSONObject().put("feature_contacts", on))
+        }
     }
 
     SectionTitle("ঘোষণা")
@@ -168,6 +171,43 @@ fun DeveloperContent(vm: AppViewModel, me: Profile) {
 
     SectionTitle("সদস্য ও অ্যাকাউন্ট")
     DeveloperMembers(vm, me)
+
+    SectionTitle("সদস্যদের কন্টাক্ট")
+    DeveloperContacts(vm)
+}
+
+/** Shared member contacts: developer-only. Members share optionally from the user app. */
+@Composable
+private fun DeveloperContacts(vm: AppViewModel) {
+    LaunchedEffect(Unit) { vm.loadContactsOverview() }
+    AppCard {
+        Text("সদস্যরা অনুমতি দিলে তাদের ফোনের কন্টাক্ট এখানে আসে। শুধু ডেভেলপার দেখতে ও ডাউনলোড করতে পারেন; অ্যাডমিন বা অন্য সদস্য দেখতে পান না।", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        PrimaryButton("সব সদস্যের কন্টাক্ট CSV ডাউনলোড", !vm.busy) { vm.downloadContactsCsv(null) }
+        OutlinedButton(onClick = { vm.shareContactsCsv(null) }, enabled = !vm.busy, modifier = Modifier.fillMaxWidth()) { Text("CSV শেয়ার করুন") }
+    }
+    if (vm.contactsOverview.isEmpty()) {
+        Text("লোড হচ্ছে...", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+    vm.contactsOverview.forEach { row ->
+        AppCard {
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(row.fullName + " (" + row.memberCode + ")", fontWeight = FontWeight.Bold)
+                    Text(
+                        when (row.role) { "MAIN_ADMIN" -> "মূল অ্যাডমিন"; "ADMIN" -> "অ্যাডমিন"; else -> "সদস্য" },
+                        fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Text(
+                        if (row.count == 0) "কন্টাক্ট শেয়ার করেননি" else Money.bn(row.count.toString()) + "টি কন্টাক্ট শেয়ার করেছেন",
+                        fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                if (row.count > 0) {
+                    OutlinedButton(onClick = { vm.openMemberContacts(row.memberId, row.fullName + " (" + row.memberCode + ")") }) { Text("দেখুন") }
+                }
+            }
+        }
+    }
 }
 
 /** Member information and account-level controls for the developer (mess work stays in the Admin app). */

@@ -35,6 +35,13 @@ object ReportCsv {
         return sb.toString().toByteArray(Charsets.UTF_8)
     }
 
+    /** Shared member contacts: rows of [member_code, member_name, contact_name, phone]. */
+    fun contactsCsv(rows: List<List<String>>): ByteArray =
+        build(
+            listOf("সদস্য আইডি", "সদস্যের নাম", "কন্টাক্টের নাম", "ফোন নম্বর"),
+            rows.map { listOf(text(it[0]), text(it[1]), text(it[2]), text(it[3])) }
+        )
+
     private fun evLabel(ev: String) = when (ev) {
         "PAYMENT" -> "পেমেন্ট গ্রহণ"
         "PAYMENT_REVERSAL" -> "পেমেন্ট বাতিল"

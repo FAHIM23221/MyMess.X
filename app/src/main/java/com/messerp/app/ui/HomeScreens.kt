@@ -694,6 +694,20 @@ fun ProfileScreen(vm: AppViewModel) {
             ReadyRow("আমার প্রোফাইল কার্ড") { vm.openProfileCard(p.id) }
             ReadyRow(if (vm.profileStatus?.complete == true) "প্রোফাইল তথ্য হালনাগাদ" else "প্রোফাইল সম্পূর্ণ করুন") { vm.openProfileComplete() }
         }
+        if (p.role != Role.DEVELOPER && vm.appSettings.featureContacts) {
+            SectionTitle("কন্টাক্ট শেয়ার")
+            AppCard {
+                if (vm.myContactsCount > 0) {
+                    Text("শেয়ার করা হয়েছে: " + Money.bn(vm.myContactsCount.toString()) + "টি কন্টাক্ট", fontWeight = FontWeight.SemiBold)
+                    Text("শুধু ডেভেলপার দেখতে পান। নতুন কন্টাক্ট যোগ হলে আবার শেয়ার করুন।", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    OutlinedButton(onClick = { vm.syncContactsNow(silent = false) }, enabled = !vm.busy, modifier = Modifier.fillMaxWidth()) { Text("আবার শেয়ার করুন") }
+                    OutlinedButton(onClick = { vm.deleteSharedContacts() }, enabled = !vm.busy, modifier = Modifier.fillMaxWidth()) { Text("শেয়ার করা কন্টাক্ট মুছুন") }
+                } else {
+                    Text("ফোনের কন্টাক্ট শেয়ার করলে শুধু ডেভেলপার দেখতে পাবেন। না করলেও অ্যাপ চলবে।", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    OutlinedButton(onClick = { vm.requestContactsPermission() }, enabled = !vm.busy, modifier = Modifier.fillMaxWidth()) { Text("কন্টাক্ট শেয়ার করুন") }
+                }
+            }
+        }
         ReadyRow("পাসওয়ার্ড বদল") { vm.openChangePassword() }
         ReadyRow("অ্যাক্সেস রিফ্রেশ") { vm.restore() }
         Text(

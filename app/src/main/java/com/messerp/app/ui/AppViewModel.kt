@@ -66,7 +66,11 @@ import com.messerp.app.data.MealSummary
 import com.messerp.app.data.MemberLedger
 import com.messerp.app.data.Fine
 import com.messerp.app.data.MemberRice
+import com.messerp.app.data.ContactsOverviewRow
+import com.messerp.app.data.ContactsReader
+import com.messerp.app.data.ContactsRepository
 import com.messerp.app.data.MemberProfile
+import com.messerp.app.data.SharedContact
 import com.messerp.app.data.MonthCloseRepository
 import com.messerp.app.data.ProfileCardPdf
 import com.messerp.app.data.ProfileOverviewEntry
@@ -135,6 +139,8 @@ sealed interface Screen {
     data object ChangePasswordPage : Screen
     data object ProfileCompletePage : Screen
     data object ProfileCardPage : Screen
+    data object ContactsPage : Screen
+    data object ContactsGatePage : Screen
     data object AccessDenied : Screen
     data object Maintenance : Screen
     data object UpdateRequired : Screen
@@ -145,6 +151,7 @@ data class AppSettingsState(
     val maintenance: Boolean = false,
     val maintenanceMessage: String = "",
     val featureChat: Boolean = true,
+    val featureContacts: Boolean = true,
     val featureFeedback: Boolean = true,
     val featureReports: Boolean = true,
     val featureNotices: Boolean = true,
@@ -167,6 +174,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     private val ledgerRepo = LedgerRepository(auth)
     private val avatars = AvatarRepository(auth)
     private val profileRepo = ProfileRepository(auth)
+    private val contactsRepo = ContactsRepository(auth)
     private val notifs = NotificationRepository(auth)
     private val pushRepo = PushRepository(auth)
     private val mgrRepo = ManagerRepository(auth)
@@ -219,6 +227,30 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         private set
     var gateDeadlineMs by mutableStateOf(0L)
         private set
+    var showContactsAsk by mutableStateOf(false)
+        private set
+    var myContactsCount by mutableStateOf(0)
+        private set
+    var myContactsSyncedAt by mutableStateOf<String?>(null)
+        private set
+    var contactsOverview by mutableStateOf<List<ContactsOverviewRow>>(emptyList())
+        private set
+    var memberContacts by mutableStateOf<List<SharedContact>>(emptyList())
+        private set
+    var contactsMemberLabel by mutableStateOf("")
+        private set
+    var contactsMemberId by mutableStateOf<String?>(null)
+        private set
+    var contactsLocked by mutableStateOf(false)
+        private set
+    var contactsForceInDays by mutableStateOf(7)
+        private set
+
+    /** Set by MainActivity: launches the system READ_CONTACTS permission dialog. */
+    var contactsPermissionLauncher: (() -> Unit)? = null
+
+    /** Set by MainActivity: true when Android can still show the permission dialog. */
+    var contactsRationaleProvider: (() -> Boolean)? = null
     var busy by mutableStateOf(false)
         private set
     var message by mutableStateOf<String?>(null)
@@ -418,7 +450,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     )
 
     /** App-side screens only the developer may open (Developer app). */
-    private val developerOnlyScreens = setOf(Screen.AuditPage)
+    private val developerOnlyScreens = setOf(Screen.AuditPage, Screen.ContactsPage)
 
     /** Screens that need admin access in this app (Admin app only). */
     private val adminOnlyScreens = mainAdminOnlyScreens + Screen.ReportPage
@@ -430,6 +462,10 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun go(target: Screen) {
         if (gateLocked && target != Screen.ProfileCompletePage) {
             screen = Screen.ProfileCompletePage
+            return
+        }
+        if (contactsLocked && target != Screen.ContactsGatePage) {
+            screen = Screen.ContactsGatePage
             return
         }
         if (target in developerOnlyScreens && uiRole != Role.DEVELOPER) {
@@ -534,6 +570,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 featureFeedback = s.optBoolean("feature_feedback", true),
                 featureReports = s.optBoolean("feature_reports", true),
                 featureNotices = s.optBoolean("feature_notices", true),
+                featureContacts = s.optBoolean("feature_contacts", true),
                 supportWhatsapp = s.optString("support_whatsapp", ""),
                 supportEmail = s.optString("support_email", ""),
                 minVersionUser = s.optInt("min_version_user", 0),
@@ -646,6 +683,16 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 applyProfileStatus(profileRepo.myStatus())
             } catch (e: Exception) {
                 // The completion banner appears once the server answers.
+            }
+        }
+        if (p.role != Role.DEVELOPER) {
+            try {
+                val (count, syncedAt) = contactsRepo.myStatus()
+                myContactsCount = count
+                myContactsSyncedAt = syncedAt
+                evaluateContactsGate(p.id)
+            } catch (e: Exception) {
+                // The contacts card appears once the server answers.
             }
         }
         startNotifications()
@@ -1293,6 +1340,179 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    // ---- Optional contact sharing (developer-only visibility) ----
+
+    private fun hasContactsPermission(): Boolean {
+        val app = getApplication<Application>()
+        return androidx.core.content.ContextCompat.checkSelfPermission(
+            app, android.Manifest.permission.READ_CONTACTS
+        ) == android.content.pm.PackageManager.PERMISSION_GRANTED
+    }
+
+    // Ask cadence: first ask at once, re-ask after 1 day, then 3 days;
+    // 7 days after the first ask the permission becomes mandatory.
+    private fun evaluateContactsGate(userId: String, fromPoll: Boolean = false) {
+        if (!appSettings.featureContacts) {
+            contactsLocked = false
+            return
+        }
+        if (hasContactsPermission()) {
+            if (contactsLocked) {
+                contactsLocked = false
+                go(Screen.Home)
+            }
+            if (!fromPoll) syncContactsNow(silent = true)
+            return
+        }
+        val now = System.currentTimeMillis()
+        val dayMs = 24L * 60 * 60 * 1000
+        var firstAsk = settingsPrefs.getLong("contacts_first_ask_" + userId, 0L)
+        if (firstAsk == 0L) {
+            firstAsk = now
+            settingsPrefs.edit().putLong("contacts_first_ask_" + userId, now).apply()
+        }
+        val denials = settingsPrefs.getInt("contacts_denials_" + userId, 0)
+        val lastAsk = settingsPrefs.getLong("contacts_last_ask_" + userId, 0L)
+        val forceAt = firstAsk + 7 * dayMs
+        contactsForceInDays = (((forceAt - now) + dayMs - 1) / dayMs).toInt().coerceAtLeast(0)
+        if (now >= forceAt) {
+            if (!contactsLocked) {
+                contactsLocked = true
+                if (!gateLocked) screen = Screen.ContactsGatePage
+            }
+            return
+        }
+        if (fromPoll) return
+        val nextAskAt = when (denials) {
+            0 -> now
+            1 -> lastAsk + dayMs
+            2 -> lastAsk + 3 * dayMs
+            else -> forceAt
+        }
+        if (now >= nextAskAt) showContactsAsk = true
+    }
+
+    /** Re-checks the contacts gate (used by the blocking screen while waiting). */
+    fun refreshContactsGate() {
+        profile?.let { if (it.role != Role.DEVELOPER) evaluateContactsGate(it.id, fromPoll = true) }
+    }
+
+    private fun recordContactsDenial() {
+        profile?.let { p ->
+            val denials = settingsPrefs.getInt("contacts_denials_" + p.id, 0)
+            settingsPrefs.edit()
+                .putInt("contacts_denials_" + p.id, denials + 1)
+                .putLong("contacts_last_ask_" + p.id, System.currentTimeMillis())
+                .apply()
+            evaluateContactsGate(p.id)
+        }
+    }
+
+    fun requestContactsPermission() {
+        showContactsAsk = false
+        contactsPermissionLauncher?.invoke()
+    }
+
+    fun declineContactsAsk() {
+        showContactsAsk = false
+        recordContactsDenial()
+        note("ঠিক আছে। কয়েকদিন পর আবার চাওয়া হবে; ৭ দিন পর অনুমতি দেওয়া বাধ্যতামূলক হবে।")
+    }
+
+    fun onContactsPermissionResult(granted: Boolean) {
+        if (granted) {
+            contactsLocked = false
+            syncContactsNow(silent = false)
+            go(Screen.Home)
+        } else {
+            recordContactsDenial()
+            if (!contactsLocked) note("কন্টাক্টের অনুমতি দেওয়া হয়নি। কয়েকদিন পর আবার চাওয়া হবে।")
+        }
+    }
+
+    /** True when Android will still show the permission dialog. */
+    fun contactsCanAskAgain(): Boolean = contactsRationaleProvider?.invoke() ?: true
+
+    fun openContactsSettings() {
+        val app = getApplication<Application>()
+        val intent = Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
+            data = android.net.Uri.fromParts("package", app.packageName, null)
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+        app.startActivity(intent)
+    }
+
+    fun syncContactsNow(silent: Boolean) {
+        launchSafe {
+            val contacts = withContext(Dispatchers.IO) { ContactsReader.read(getApplication<Application>()) }
+            val (n, motherSet, fatherSet) = contactsRepo.sync(contacts)
+            myContactsCount = n
+            myContactsSyncedAt = contactsRepo.myStatus().second
+            if (motherSet || fatherSet) {
+                profile = auth.loadProfile()
+                profileStatus = profileRepo.myStatus()
+            }
+            if (!silent) {
+                val parentText = when {
+                    motherSet && fatherSet -> " মা ও বাবার নম্বর প্রোফাইল কার্ডে বসানো হয়েছে।"
+                    motherSet -> " মায়ের নম্বর প্রোফাইল কার্ডে বসানো হয়েছে।"
+                    fatherSet -> " বাবার নম্বর প্রোফাইল কার্ডে বসানো হয়েছে।"
+                    else -> ""
+                }
+                note("কন্টাক্ট শেয়ার হয়েছে: " + Money.bn(n.toString()) + "টি নম্বর।" + parentText)
+            }
+        }
+    }
+
+    fun deleteSharedContacts() {
+        launchSafe {
+            contactsRepo.deleteMine()
+            myContactsCount = 0
+            myContactsSyncedAt = null
+            note("শেয়ার করা কন্টাক্ট মুছে ফেলা হয়েছে।")
+        }
+    }
+
+    fun loadContactsOverview() {
+        if (profile?.role != Role.DEVELOPER) return
+        launchSafe { contactsOverview = contactsRepo.overview() }
+    }
+
+    fun openMemberContacts(memberId: String, label: String) {
+        contactsMemberId = memberId
+        contactsMemberLabel = label
+        memberContacts = emptyList()
+        go(Screen.ContactsPage)
+        launchSafe { memberContacts = contactsRepo.listFor(memberId) }
+    }
+
+    fun downloadContactsCsv(memberId: String?) {
+        launchSafe {
+            val rows = contactsRepo.export(memberId)
+            val name = if (memberId == null) "MyMess-Contacts-All.csv" else "MyMess-Contacts-" + contactsMemberLabel.substringBefore(" ") + ".csv"
+            val bytes = com.messerp.app.data.ReportCsv.contactsCsv(rows)
+            val saved = withContext(Dispatchers.IO) { ReceiptPdf.saveToDownloads(getApplication<Application>(), name, bytes, "text/csv") }
+            if (saved) note("কন্টাক্ট CSV Downloads ফোল্ডারে সংরক্ষিত হয়েছে: $name (" + Money.bn(rows.size.toString()) + "টি)")
+            else error("এই Android সংস্করণে সরাসরি সংরক্ষণ সম্ভব নয়। শেয়ার বাটন ব্যবহার করুন।")
+        }
+    }
+
+    fun shareContactsCsv(memberId: String?) {
+        launchSafe {
+            val rows = contactsRepo.export(memberId)
+            val name = if (memberId == null) "MyMess-Contacts-All.csv" else "MyMess-Contacts.csv"
+            val bytes = com.messerp.app.data.ReportCsv.contactsCsv(rows)
+            val uri = withContext(Dispatchers.IO) { ReceiptPdf.cacheUri(getApplication<Application>(), name, bytes) }
+            val send = Intent(Intent.ACTION_SEND).apply {
+                type = "text/csv"
+                putExtra(Intent.EXTRA_STREAM, uri)
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            }
+            val chooser = Intent.createChooser(send, "কন্টাক্ট CSV শেয়ার করুন").apply { addFlags(Intent.FLAG_ACTIVITY_NEW_TASK) }
+            getApplication<Application>().startActivity(chooser)
+        }
+    }
+
     fun uploadAvatar(uri: Uri) {
         val p = profile ?: return
         launchSafe {
@@ -1357,6 +1577,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                         myDuties = dutyRepo.myDuties()
                         applyProfileStatus(profileRepo.myStatus())
                     }
+                    profile?.let { if (it.role != Role.DEVELOPER) evaluateContactsGate(it.id, fromPoll = true) }
                     rotation = dutyRepo.rotation()
                     monthLocks = monthRepo.locks()
                     if (screen != Screen.ChatPage) {
@@ -1390,6 +1611,13 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         profileOverview = emptyMap()
         gateLocked = false
         gateDeadlineMs = 0L
+        showContactsAsk = false
+        myContactsCount = 0
+        myContactsSyncedAt = null
+        contactsOverview = emptyList()
+        memberContacts = emptyList()
+        contactsMemberId = null
+        contactsLocked = false
         myUtilLedger = null
         activeBook = "MESS"
         transparency = null

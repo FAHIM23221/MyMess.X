@@ -48,6 +48,9 @@ import com.messerp.app.ui.ManagersScreen
 import com.messerp.app.ui.MonthCloseScreen
 import com.messerp.app.ui.MealScreen
 import com.messerp.app.ui.MessTheme
+import com.messerp.app.ui.ContactsAskDialog
+import com.messerp.app.ui.ContactsGateScreen
+import com.messerp.app.ui.MemberContactsScreen
 import com.messerp.app.ui.ProfileCardScreen
 import com.messerp.app.ui.ProfileCompleteScreen
 import com.messerp.app.ui.ProfileScreen
@@ -57,12 +60,23 @@ import com.messerp.app.ui.SplashScreen
 
 class MainActivity : ComponentActivity() {
     private val notifPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { }
+    private var contactsResult: ((Boolean) -> Unit)? = null
+    private val contactsPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        contactsResult?.invoke(granted)
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         Notifier.ensureChannels(this)
         setContent {
             val vm: AppViewModel = viewModel()
+            LaunchedEffect(Unit) {
+                contactsResult = { granted -> vm.onContactsPermissionResult(granted) }
+                vm.contactsPermissionLauncher = { contactsPermission.launch(Manifest.permission.READ_CONTACTS) }
+                vm.contactsRationaleProvider = {
+                    androidx.core.app.ActivityCompat.shouldShowRequestPermissionRationale(this@MainActivity, Manifest.permission.READ_CONTACTS)
+                }
+            }
             LaunchedEffect(vm.profile?.id) {
                 if (vm.profile != null && Build.VERSION.SDK_INT >= 33 &&
                     ContextCompat.checkSelfPermission(this@MainActivity, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
@@ -86,7 +100,10 @@ class MainActivity : ComponentActivity() {
                         Screen.AccessDenied -> AccessDeniedScreen(vm)
                         Screen.Maintenance -> MaintenanceScreen(vm)
                         Screen.UpdateRequired -> UpdateRequiredScreen(vm)
-                        Screen.Home -> HomeScreen(vm)
+                        Screen.Home -> {
+                            HomeScreen(vm)
+                            ContactsAskDialog(vm)
+                        }
                         Screen.Meal -> {
                             BackHandler { vm.go(Screen.Home) }
                             MealScreen(vm)
@@ -190,6 +207,14 @@ class MainActivity : ComponentActivity() {
                         Screen.ProfileCardPage -> {
                             BackHandler { vm.go(Screen.Home) }
                             ProfileCardScreen(vm)
+                        }
+                        Screen.ContactsPage -> {
+                            BackHandler { vm.go(Screen.Home) }
+                            MemberContactsScreen(vm)
+                        }
+                        Screen.ContactsGatePage -> {
+                            BackHandler { }
+                            ContactsGateScreen(vm)
                         }
                     }
                 }
