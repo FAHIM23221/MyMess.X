@@ -538,15 +538,21 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         screen = target
     }
 
-    private fun error(text: String) {
+    private var messageJob: kotlinx.coroutines.Job? = null
+
+    private fun showMessage(text: String, isError: Boolean) {
         message = text
-        messageIsError = true
+        messageIsError = isError
+        messageJob?.cancel()
+        messageJob = viewModelScope.launch {
+            kotlinx.coroutines.delay(5000)
+            if (message == text) message = null
+        }
     }
 
-    private fun note(text: String) {
-        message = text
-        messageIsError = false
-    }
+    private fun error(text: String) = showMessage(text, true)
+
+    private fun note(text: String) = showMessage(text, false)
 
     private fun launchSafe(block: suspend () -> Unit) {
         viewModelScope.launch {

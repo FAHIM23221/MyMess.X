@@ -19,6 +19,7 @@ class ProfileRepository(private val auth: AuthRepository) {
             msg.contains("cannot_self") -> "নিজের ছবির বিষয়ে নিজে সিদ্ধান্ত নেওয়া যায় না।"
             msg.contains("forbidden") -> "এই কাজের অনুমতি আপনার নেই।"
             msg.contains("not_found") -> "সদস্য পাওয়া যায়নি।"
+            msg.contains("PGRST") || msg.contains("schema cache") -> "সার্ভারে সমস্যা হয়েছে। আবার চেষ্টা করুন।"
             else -> "কাজটি সম্পন্ন হয়নি।"
         }
         throw AuthException(text)
@@ -49,7 +50,7 @@ class ProfileRepository(private val auth: AuthRepository) {
             .put("p_father_phone", fatherPhone.trim())
             .put("p_mother_name", motherName.trim())
             .put("p_mother_phone", motherPhone.trim())
-        if (!dateOfBirth.isNullOrBlank()) body.put("p_date_of_birth", dateOfBirth)
+        body.put("p_date_of_birth", if (dateOfBirth.isNullOrBlank()) JSONObject.NULL else dateOfBirth)
         val res = call("/rest/v1/rpc/update_my_profile_details", body.toString())
         if (res.code !in 200..299) fail(res)
         return parseMemberProfile(JSONObject(res.body))

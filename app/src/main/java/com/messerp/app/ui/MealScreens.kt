@@ -76,12 +76,12 @@ fun DateField(label: String, value: String, onPick: (String) -> Unit) {
         Text(label, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
         OutlinedButton(
             onClick = {
-                val p = value.split("-").map { it.toIntOrNull() ?: 1 }
+                val p = if (value.isBlank()) listOf(2000, 1, 1) else value.split("-").map { it.toIntOrNull() ?: 1 }
                 DatePickerDialog(context, { _, y, m, d -> onPick(Dates.format(y, m + 1, d)) }, p[0], p[1] - 1, p[2]).show()
             },
             shape = RoundedCornerShape(12.dp),
             modifier = Modifier.fillMaxWidth()
-        ) { Text(Dates.bnDate(value)) }
+        ) { Text(if (value.isBlank()) "তারিখ বেছে নিন" else Dates.bnDate(value)) }
     }
 }
 

@@ -112,7 +112,7 @@ fun ProfileCompleteScreen(vm: AppViewModel) {
         }
 
         SectionTitle("ব্যক্তিগত তথ্য")
-        DateField("জন্ম তারিখ", dob.ifBlank { "2000-01-01" }) { dob = it }
+        DateField("জন্ম তারিখ", dob) { dob = it }
         Text("রক্তের গ্রুপ", fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
         BLOOD_GROUPS.chunked(4).forEach { row ->
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(vertical = 2.dp)) {
