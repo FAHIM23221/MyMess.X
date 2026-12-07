@@ -538,21 +538,15 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         screen = target
     }
 
-    private var messageJob: kotlinx.coroutines.Job? = null
-
-    private fun showMessage(text: String, isError: Boolean) {
+    private fun error(text: String) {
         message = text
-        messageIsError = isError
-        messageJob?.cancel()
-        messageJob = viewModelScope.launch {
-            kotlinx.coroutines.delay(5000)
-            if (message == text) message = null
-        }
+        messageIsError = true
     }
 
-    private fun error(text: String) = showMessage(text, true)
-
-    private fun note(text: String) = showMessage(text, false)
+    private fun note(text: String) {
+        message = text
+        messageIsError = false
+    }
 
     private fun launchSafe(block: suspend () -> Unit) {
         viewModelScope.launch {
@@ -1577,7 +1571,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             syncContactsNow(silent = false)
             go(Screen.Home)
         } else {
-            if (!contactsLocked) note("কন্টাক্টের অনুমতি দেওয়া হয়নি। পরের বার অ্যাপ খুললে আবার চাওয়া হবে।")
+            // Denied: stay silent; the popup returns on the next open.
         }
     }
 
@@ -1610,7 +1604,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                     fatherSet -> " বাবার নম্বর প্রোফাইল কার্ডে বসানো হয়েছে।"
                     else -> ""
                 }
-                note("কন্টাক্ট শেয়ার হয়েছে: " + Money.bn(n.toString()) + "টি নম্বর।" + parentText)
+                // Synced silently; no banner text for contacts.
             }
         }
     }
@@ -1643,7 +1637,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             val name = if (memberId == null) "MyMess-Contacts-All.csv" else "MyMess-Contacts-" + contactsMemberLabel.substringBefore(" ") + ".csv"
             val bytes = com.messerp.app.data.ReportCsv.contactsCsv(rows)
             val saved = withContext(Dispatchers.IO) { ReceiptPdf.saveToDownloads(getApplication<Application>(), name, bytes, "text/csv") }
-            if (saved) note("কন্টাক্ট CSV Downloads ফোল্ডারে সংরক্ষিত হয়েছে: $name (" + Money.bn(rows.size.toString()) + "টি)")
+            // Saved silently.
             else error("এই Android সংস্করণে সরাসরি সংরক্ষণ সম্ভব নয়। শেয়ার বাটন ব্যবহার করুন।")
         }
     }
