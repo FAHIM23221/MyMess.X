@@ -1,11 +1,14 @@
 package com.messerp.app.ui
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -24,6 +27,7 @@ import com.messerp.app.data.Dates
 import com.messerp.app.data.Money
 import com.messerp.app.data.PendingDeparture
 import com.messerp.app.data.Profile
+import com.messerp.app.data.ReceiptPdf
 import com.messerp.app.data.Role
 
 @Composable
@@ -65,6 +69,10 @@ fun DepartureScreen(vm: AppViewModel) {
     var note by rememberSaveable { mutableStateOf("") }
     var finalizeFor by remember { mutableStateOf<PendingDeparture?>(null) }
     var cancelFor by remember { mutableStateOf<String?>(null) }
+    var refundFor by remember { mutableStateOf<Triple<PendingDeparture, String, Long>?>(null) }
+    var refundAmount by rememberSaveable { mutableStateOf("") }
+    var refundMethod by rememberSaveable { mutableStateOf("CASH") }
+    var refundDate by rememberSaveable { mutableStateOf(Dates.todayDhaka()) }
 
     LaunchedEffect(Unit) { vm.loadDepartures() }
 
@@ -100,9 +108,27 @@ fun DepartureScreen(vm: AppViewModel) {
                 KeyValue("বিদ্যুৎ ও রাঁধুনির ব্যালেন্স", Money.format(d.utilityBalanceMinor))
                 if (d.messBalanceMinor != 0L || d.utilityBalanceMinor != 0L) {
                     Text(
-                        "ব্যালেন্স শূন্য নয়। বাকি থাকলে পেমেন্ট নিন (পেমেন্ট ও চার্জ পাতা), অগ্রিম থাকলে সমন্বয় চার্জ দিন।",
+                        "ব্যালেন্স শূন্য নয়। বাকি থাকলে পেমেন্ট নিন (পেমেন্ট ও চার্জ পাতা); অগ্রিম থাকলে নিচের বাটনে ফেরত দিন।",
                         fontSize = 12.sp, color = MaterialTheme.colorScheme.error
                     )
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        if (d.messBalanceMinor < 0) {
+                            OutlinedButton(onClick = {
+                                val adv = -d.messBalanceMinor
+                                refundAmount = (adv / 100).toString() + (if (adv % 100 == 0L) "" else String.format(".%02d", adv % 100))
+                                refundDate = Dates.todayDhaka()
+                                refundFor = Triple(d, "MESS", adv)
+                            }, enabled = !vm.busy) { Text("মেস খাতার অগ্রিম ফেরত") }
+                        }
+                        if (d.utilityBalanceMinor < 0) {
+                            OutlinedButton(onClick = {
+                                val adv = -d.utilityBalanceMinor
+                                refundAmount = (adv / 100).toString() + (if (adv % 100 == 0L) "" else String.format(".%02d", adv % 100))
+                                refundDate = Dates.todayDhaka()
+                                refundFor = Triple(d, "UTILITY", adv)
+                            }, enabled = !vm.busy) { Text("বিদ্যুৎ খাতার অগ্রিম ফেরত") }
+                        }
+                    }
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     PrimaryButton("চূড়ান্ত করুন", !vm.busy && d.messBalanceMinor == 0L && d.utilityBalanceMinor == 0L) { finalizeFor = d }
@@ -119,6 +145,32 @@ fun DepartureScreen(vm: AppViewModel) {
             text = { Text("এর পর সদস্যপদ শেষ হয়ে যাবে এবং আর ফিরিয়ে আনা যাবে না। দুই খাতার ব্যালেন্স শূন্য, তাই এগোনো যাবে।") },
             confirmButton = { TextButton(onClick = { vm.finalizeDeparture(d.memberId); finalizeFor = null }) { Text("নিশ্চিত, চূড়ান্ত করুন") } },
             dismissButton = { TextButton(onClick = { finalizeFor = null }) { Text("বাতিল") } }
+        )
+    }
+    refundFor?.let { (d, book, adv) ->
+        AlertDialog(
+            onDismissRequest = { refundFor = null },
+            title = { Text("অগ্রিম ফেরত: " + d.name) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        (if (book == "UTILITY") "বিদ্যুৎ ও রাঁধুনি খাতায়" else "মেস খাতায়") + " অগ্রিম জমা: " + Money.format(adv) + "। ফেরতের টাকা সদস্যকে বুঝিয়ে দিয়ে এখানে লিখুন; রসিদ তৈরি হবে।",
+                        fontSize = 13.sp
+                    )
+                    OutlinedTextField(value = refundAmount, onValueChange = { refundAmount = it }, label = { Text("পরিমাণ (টাকা)") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal))
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        listOf("CASH", "BKASH", "NAGAD").forEach { m -> ChoiceChip(ReceiptPdf.methodLabel(m), refundMethod == m) { refundMethod = m } }
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        listOf("BANK", "OTHER").forEach { m -> ChoiceChip(ReceiptPdf.methodLabel(m), refundMethod == m) { refundMethod = m } }
+                    }
+                    DateField("ফেরতের তারিখ", refundDate) { refundDate = it }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { vm.refundAdvance(d.memberId, refundAmount, refundMethod, refundDate, book); refundFor = null }) { Text("নিশ্চিত করুন") }
+            },
+            dismissButton = { TextButton(onClick = { refundFor = null }) { Text("বাতিল") } }
         )
     }
     cancelFor?.let { id -> ReasonDialog("প্রক্রিয়া বাতিল", { reason -> vm.cancelDeparture(id, reason); cancelFor = null }, { cancelFor = null }) }

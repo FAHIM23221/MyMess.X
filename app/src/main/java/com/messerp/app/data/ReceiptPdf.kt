@@ -52,7 +52,14 @@ object ReceiptPdf {
         val head = Paint().apply { isAntiAlias = true; color = Color.WHITE; textSize = 22f; isFakeBoldText = true }
         c.drawText(r.messName, 28f, 38f, head)
         val sub = Paint().apply { isAntiAlias = true; color = Color.WHITE; textSize = 13f }
-        c.drawText(if (r.book == "UTILITY") "বিদ্যুৎ ও রাঁধুনি বিল: পেমেন্ট রসিদ" else "পেমেন্ট রসিদ", 28f, 62f, sub)
+        val isRefund = r.receiptNo.startsWith("RFND-")
+        c.drawText(
+            when {
+                isRefund && r.book == "UTILITY" -> "বিদ্যুৎ ও রাঁধুনি বিল: অগ্রিম ফেরত রসিদ"
+                isRefund -> "অগ্রিম ফেরত রসিদ"
+                r.book == "UTILITY" -> "বিদ্যুৎ ও রাঁধুনি বিল: পেমেন্ট রসিদ"
+                else -> "পেমেন্ট রসিদ"
+            }, 28f, 62f, sub)
 
         val label = Paint().apply { isAntiAlias = true; color = Color.parseColor("#4B5B52"); textSize = 12f }
         val value = Paint().apply { isAntiAlias = true; color = Color.BLACK; textSize = 14f; isFakeBoldText = true; textAlign = Paint.Align.RIGHT }
@@ -68,18 +75,18 @@ object ReceiptPdf {
         }
 
         row("রসিদ নম্বর", r.receiptNo)
-        row("পেমেন্টের তারিখ", Dates.bnDate(r.paidDate))
-        row("পেমেন্ট গ্রহণের সময়", formatLocal(r.createdLocal))
+        row(if (isRefund) "ফেরতের তারিখ" else "পেমেন্টের তারিখ", Dates.bnDate(r.paidDate))
+        row(if (isRefund) "ফেরতের সময়" else "পেমেন্ট গ্রহণের সময়", formatLocal(r.createdLocal))
         row("সদস্য", "${r.memberName} (${r.memberCode})")
         row("ফোন", Money.bn(r.memberPhone))
         row("পেমেন্টের মাধ্যম", methodLabel(r.method))
         if (!r.txnRef.isNullOrBlank()) row("ট্রানজ্যাকশন রেফারেন্স", r.txnRef)
         if (!r.note.isNullOrBlank()) row("নোট", r.note)
-        row("গ্রহণকারী", r.receivedBy ?: "—")
+        row(if (isRefund) "ফেরত দিয়েছেন" else "গ্রহণকারী", r.receivedBy ?: "—")
 
         y += 8f
         val amountLabel = Paint().apply { isAntiAlias = true; color = Color.parseColor("#4B5B52"); textSize = 13f }
-        c.drawText("প্রাপ্ত টাকা", 28f, y, amountLabel)
+        c.drawText(if (isRefund) "ফেরত টাকা" else "প্রাপ্ত টাকা", 28f, y, amountLabel)
         val amount = Paint().apply { isAntiAlias = true; color = green; textSize = 30f; isFakeBoldText = true; textAlign = Paint.Align.RIGHT }
         c.drawText(Money.format(r.amountMinor), 392f, y + 6f, amount)
 

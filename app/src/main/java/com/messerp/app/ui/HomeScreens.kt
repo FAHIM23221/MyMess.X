@@ -166,7 +166,6 @@ fun MyInfoCard(vm: AppViewModel, p: Profile) {
 
 @Composable
 fun MemberContent(vm: AppViewModel, p: Profile) {
-    val soon = { vm.comingSoon() }
     val mine = vm.summary?.members?.firstOrNull { it.id == p.id }
     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         val lg = vm.myLedger
@@ -321,22 +320,7 @@ fun ReadyRow(title: String, onClick: () -> Unit) {
 }
 
 @Composable
-fun ControlRow(title: String, onClick: () -> Unit) {
-    AppCard(modifier = Modifier.clickable(onClick = onClick)) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Text(title, fontWeight = FontWeight.SemiBold)
-            Text("শীঘ্রই", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
-    }
-}
-
-@Composable
 fun AdminContent(vm: AppViewModel, me: Profile, isMain: Boolean) {
-    val soon = { vm.comingSoon() }
     var pending by remember { mutableStateOf<Pending?>(null) }
     var resetFor by remember { mutableStateOf<Profile?>(null) }
     var editFor by remember { mutableStateOf<Profile?>(null) }
@@ -429,7 +413,6 @@ fun AdminContent(vm: AppViewModel, me: Profile, isMain: Boolean) {
         ReadyRow("মাস ক্লোজ ও তালা") { vm.openMonthClose() }
         ReadyRow("মেস ছাড়ার প্রক্রিয়া") { vm.openDepartures() }
         ReadyRow("রিপোর্ট ও CSV") { vm.openReports() }
-        ControlRow("নিরাপত্তা সেটিংস", soon)
     } else {
         Surface(color = MaterialTheme.colorScheme.primaryContainer, shape = RoundedCornerShape(12.dp)) {
             Text(

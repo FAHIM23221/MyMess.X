@@ -120,7 +120,7 @@ fun SplashScreen(vm: AppViewModel) {
 }
 
 @Composable
-fun LoginScreen(vm: AppViewModel, adminMode: Boolean) {
+fun LoginScreen(vm: AppViewModel) {
     var phone by rememberSaveable { mutableStateOf("") }
     var password by rememberSaveable { mutableStateOf("") }
 
@@ -128,13 +128,13 @@ fun LoginScreen(vm: AppViewModel, adminMode: Boolean) {
         Spacer(Modifier.height(24.dp))
         LogoMark()
         Text(
-            if (vm.developerApp) tr("ডেভেলপার লগইন", "Developer login") else if (vm.mainAdminApp) tr("অ্যাডমিন লগইন", "Admin login") else if (adminMode) tr("অ্যাডমিন লগইন", "Admin login") else tr("স্মার্ট ট্রান্সপারেন্ট\nমেস", "Smart Transparent\nMess"),
+            if (vm.developerApp) tr("ডেভেলপার লগইন", "Developer login") else if (vm.mainAdminApp) tr("অ্যাডমিন লগইন", "Admin login") else tr("স্মার্ট ট্রান্সপারেন্ট\nমেস", "Smart Transparent\nMess"),
             fontSize = 26.sp,
             fontWeight = FontWeight.Bold,
             lineHeight = 32.sp
         )
         Text(
-            if (adminMode) tr("সার্ভার আপনার রোল যাচাই করবে।", "The server will verify your role.") else tr("স্বচ্ছ হিসাব, সবার জন্য", "Transparent accounts, for everyone"),
+            tr("স্বচ্ছ হিসাব, সবার জন্য", "Transparent accounts, for everyone"),
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
         if (!vm.configured) {
@@ -145,13 +145,11 @@ fun LoginScreen(vm: AppViewModel, adminMode: Boolean) {
         Field(tr("পাসওয়ার্ড", "Password"), password, { password = it }, password = true, hint = "••••••••")
         MessageText(vm)
         PrimaryButton(
-            text = if (vm.busy) tr("অপেক্ষা করুন...", "Please wait...") else if (adminMode) tr("অ্যাডমিন হিসেবে প্রবেশ", "Sign in as admin") else tr("লগইন", "Log in"),
+            text = if (vm.busy) tr("অপেক্ষা করুন...", "Please wait...") else tr("লগইন", "Log in"),
             enabled = !vm.busy,
-            onClick = { vm.login(phone, password, adminMode) }
+            onClick = { vm.login(phone, password) }
         )
-        if (adminMode) {
-            SecondaryButton(tr("সাধারণ লগইনে ফিরুন", "Back to regular login")) { vm.go(Screen.Login) }
-        } else {
+        run {
             Text(
                 tr("পাসওয়ার্ড ভুলে গেলে অ্যাডমিনকে বলুন, তিনি সাহায্য করবেন।", "If you forget your password, tell an admin — they can help."),
                 fontSize = 13.sp,

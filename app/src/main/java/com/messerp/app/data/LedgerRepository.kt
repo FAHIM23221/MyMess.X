@@ -69,6 +69,21 @@ class LedgerRepository(private val auth: AuthRepository) {
         return Pair(o.getString("payment_id"), o.getString("receipt_no"))
     }
 
+    /** Returns (paymentId, receiptNo) for an advance refund. */
+    suspend fun refundAdvance(
+        member: String, amountMinor: Long, method: String, date: String,
+        note: String, requestId: String, book: String = "MESS"
+    ): Pair<String, String> {
+        val body = JSONObject()
+            .put("p_member", member).put("p_amount_minor", amountMinor).put("p_method", method)
+            .put("p_date", date).put("p_note", note.trim())
+            .put("p_request_id", requestId).put("p_book", book).toString()
+        val res = call("POST", "/rest/v1/rpc/refund_advance", body)
+        if (res.code !in 200..299) fail(res)
+        val o = JSONObject(res.body)
+        return Pair(o.getString("payment_id"), o.getString("receipt_no"))
+    }
+
     suspend fun reversePayment(id: String, reason: String) {
         val body = JSONObject().put("p_id", id).put("p_reason", reason.trim()).toString()
         val res = call("POST", "/rest/v1/rpc/reverse_payment", body)

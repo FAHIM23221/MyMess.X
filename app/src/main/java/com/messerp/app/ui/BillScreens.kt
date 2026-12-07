@@ -1,13 +1,18 @@
 package com.messerp.app.ui
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -21,6 +26,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.messerp.app.data.Dates
+import com.messerp.app.data.MemberBalance
 import com.messerp.app.data.MemberLedger
 import com.messerp.app.data.Money
 import com.messerp.app.data.ReceiptPdf
@@ -36,6 +42,7 @@ private fun catLabel(c: String) = when (c) {
     "WATER" -> "পানি"
     "FINE" -> "জরিমানা"
     "PAYMENT" -> "পেমেন্ট"
+    "REFUND" -> "অগ্রিম ফেরত"
     else -> "অন্যান্য"
 }
 
@@ -96,7 +103,7 @@ fun LedgerView(
     lg.entries.forEach { e ->
         AppCard {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                StatusChip(catLabel(e.category), positive = e.kind == "PAYMENT")
+                StatusChip(catLabel(e.category), positive = e.kind == "PAYMENT" && e.category != "REFUND")
                 Text(Dates.bnDate(e.entryDate), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             if (!e.description.isNullOrBlank()) Text(e.description)
@@ -111,8 +118,14 @@ fun LedgerView(
                     }
                 }
                 "PAYMENT" -> {
+                    val isRefund = e.category == "REFUND"
                     Text(
-                        (if (e.reversed) "বাতিল পেমেন্ট: " else "পেমেন্ট: ") + Money.format(-e.amountMinor),
+                        when {
+                            isRefund && e.reversed -> "বাতিল ফেরত: " + Money.format(e.amountMinor)
+                            isRefund -> "ফেরত: " + Money.format(e.amountMinor)
+                            e.reversed -> "বাতিল পেমেন্ট: " + Money.format(-e.amountMinor)
+                            else -> "পেমেন্ট: " + Money.format(-e.amountMinor)
+                        },
                         fontWeight = FontWeight.Bold,
                         color = if (e.reversed) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.primary
                     )
@@ -124,7 +137,9 @@ fun LedgerView(
                             OutlinedButton(onClick = { vm.shareReceipt(pid) }, enabled = !vm.busy) { Text("শেয়ার") }
                         }
                         if (admin && !e.reversed) {
-                            OutlinedButton(onClick = { onReversePayment(pid) }, enabled = !vm.busy) { Text("পেমেন্ট বাতিল করুন") }
+                            OutlinedButton(onClick = { onReversePayment(pid) }, enabled = !vm.busy) {
+                                Text(if (isRefund) "ফেরত বাতিল করুন" else "পেমেন্ট বাতিল করুন")
+                            }
                         }
                     }
                 }
@@ -198,6 +213,10 @@ fun FinanceScreen(vm: AppViewModel) {
 
     var revPayId by rememberSaveable { mutableStateOf<String?>(null) }
     var revChargeId by rememberSaveable { mutableStateOf<String?>(null) }
+    var refundFor by remember { mutableStateOf<MemberBalance?>(null) }
+    var refundAmount by rememberSaveable { mutableStateOf("") }
+    var refundMethod by rememberSaveable { mutableStateOf("CASH") }
+    var refundDate by rememberSaveable { mutableStateOf(today) }
 
     LaunchedEffect(book) { vm.loadFinance() }
 
@@ -305,7 +324,7 @@ fun FinanceScreen(vm: AppViewModel) {
             SectionTitle("মিল চার্জ বসান")
             AppCard {
                 Text(
-                    "মিল রেট অনুযায়ী প্রতিটি সদস্যের মিলের খরচ খাতায় বসবে। মাস শেষ হলে একবারই বসানো যায়।",
+                    "মিল রেট অনুযায়ী প্রতিটি সদস্যের মিলের খরচ খাতায় বসবে। মাস শেষ হলে একবারই বসানো যায়। এখানে না বসালেও মাস বন্ধের সময় নিজে বসে যাবে।",
                     fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 DateField("কোন মাস (মাসের যেকোনো তারিখ)", mealMonth) { mealMonth = it }
@@ -337,7 +356,17 @@ fun FinanceScreen(vm: AppViewModel) {
                     else if (b.balanceMinor < 0) "অগ্রিম ${Money.format(-b.balanceMinor)}"
                     else "কোনো বাকি নেই"
                 )
-                OutlinedButton(onClick = { vm.selectLedgerMember(b.id) }, enabled = !vm.busy) { Text("খাতা দেখুন") }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedButton(onClick = { vm.selectLedgerMember(b.id) }, enabled = !vm.busy) { Text("খাতা দেখুন") }
+                    if (isAdmin && b.balanceMinor < 0) {
+                        OutlinedButton(onClick = {
+                            val adv = -b.balanceMinor
+                            refundAmount = (adv / 100).toString() + (if (adv % 100 == 0L) "" else String.format(".%02d", adv % 100))
+                            refundDate = today
+                            refundFor = b
+                        }, enabled = !vm.busy) { Text("অগ্রিম ফেরত দিন") }
+                    }
+                }
             }
         }
         if (vm.ledgerMemberId != null) {
@@ -353,7 +382,7 @@ fun FinanceScreen(vm: AppViewModel) {
         vm.payments.forEach { pm ->
             val who = people.firstOrNull { it.id == pm.memberId }?.name ?: "সদস্য"
             AppCard {
-                Text("$who: ${Money.format(pm.amountMinor)}", fontWeight = FontWeight.Bold)
+                Text("$who: ${Money.format(pm.amountMinor)}" + if (pm.receiptNo.startsWith("RFND-")) " (অগ্রিম ফেরত)" else "", fontWeight = FontWeight.Bold)
                 Text("${pm.receiptNo} · ${ReceiptPdf.methodLabel(pm.method)} · ${Dates.bnDate(pm.paidDate)}", fontSize = 12.sp)
                 if (pm.status == "REVERSED") StatusChip("বাতিল")
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -361,12 +390,37 @@ fun FinanceScreen(vm: AppViewModel) {
                     OutlinedButton(onClick = { vm.shareReceipt(pm.id) }, enabled = !vm.busy) { Text("শেয়ার") }
                 }
                 if (pm.status == "ACTIVE") {
-                    OutlinedButton(onClick = { revPayId = pm.id }, enabled = !vm.busy) { Text("পেমেন্ট বাতিল করুন") }
+                    OutlinedButton(onClick = { revPayId = pm.id }, enabled = !vm.busy) {
+                        Text(if (pm.receiptNo.startsWith("RFND-")) "ফেরত বাতিল করুন" else "পেমেন্ট বাতিল করুন")
+                    }
                 }
             }
         }
     }
 
+    refundFor?.let { b ->
+        AlertDialog(
+            onDismissRequest = { refundFor = null },
+            title = { Text("অগ্রিম ফেরত: " + b.name) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("অগ্রিম জমা: " + Money.format(-b.balanceMinor) + "। ফেরতের টাকা সদস্যকে বুঝিয়ে দিয়ে এখানে লিখুন; রসিদ তৈরি হবে।", fontSize = 13.sp)
+                    OutlinedTextField(value = refundAmount, onValueChange = { refundAmount = it }, label = { Text("পরিমাণ (টাকা)") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal))
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        listOf("CASH", "BKASH", "NAGAD").forEach { m -> ChoiceChip(ReceiptPdf.methodLabel(m), refundMethod == m) { refundMethod = m } }
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        listOf("BANK", "OTHER").forEach { m -> ChoiceChip(ReceiptPdf.methodLabel(m), refundMethod == m) { refundMethod = m } }
+                    }
+                    DateField("ফেরতের তারিখ", refundDate) { refundDate = it }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { vm.refundAdvance(b.id, refundAmount, refundMethod, refundDate, book); refundFor = null }) { Text("নিশ্চিত করুন") }
+            },
+            dismissButton = { TextButton(onClick = { refundFor = null }) { Text("বাতিল") } }
+        )
+    }
     revPayId?.let { id ->
         ReasonDialog("পেমেন্ট বাতিল", { reason -> vm.reversePayment(id, reason); revPayId = null }, { revPayId = null })
     }

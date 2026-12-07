@@ -104,7 +104,6 @@ sealed interface Screen {
     data object Splash : Screen
     data object Login : Screen
     data object Register : Screen
-    data object AdminLogin : Screen
     data object Home : Screen
     data object ProfileScreen : Screen
     data object Meal : Screen
@@ -488,10 +487,6 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         settingsPrefs.edit().putString("language", lang).apply()
     }
 
-    fun comingSoon() {
-        note("এই সুবিধা পরের ধাপে আসছে।")
-    }
-
     fun restore() {
         if (!configured) {
             screen = Screen.Login
@@ -679,19 +674,14 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         if ((p.role == Role.MAIN_ADMIN || p.role == Role.DEVELOPER)) leaderboard = admin.leaderboardEnabled()
     }
 
-    fun login(phoneRaw: String, password: String, requireAdmin: Boolean) {
+    fun login(phoneRaw: String, password: String) {
         if (!configured) return error("ব্যাকএন্ড কনফিগার করা নেই।")
         val phone = Validators.normalizePhone(phoneRaw)
         if (!Validators.isValidPhone(phone) || password.isEmpty()) {
             return error("সঠিক ফোন নম্বর (01XXXXXXXXX) ও পাসওয়ার্ড দিন।")
         }
         launchSafe {
-            val p = auth.signIn(phone, password)
-            if (requireAdmin && p.role == Role.MEMBER) {
-                auth.signOut()
-                throw AuthException("এই অ্যাকাউন্টে অ্যাডমিন অনুমতি নেই।")
-            }
-            enter(p)
+            enter(auth.signIn(phone, password))
         }
     }
 
@@ -934,6 +924,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     private val payIdem = Idem()
+    private val refundIdem = Idem()
     private val chargeIdem = Idem()
     private val splitIdem = Idem()
 
@@ -1030,6 +1021,23 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             refreshFinance()
             formVersion++
             note("পেমেন্ট সংরক্ষিত হয়েছে। রসিদ নম্বর: ${result.second}")
+        }
+    }
+
+    fun refundAdvance(memberId: String, amountText: String, method: String, date: String, book: String) {
+        if (memberId.isEmpty()) return error("কার অগ্রিম ফেরত তা বাছুন।")
+        val minor = Money.parseTakaToMinor(amountText)
+            ?: return error("সঠিক পরিমাণ দিন (১ থেকে ১০,০০,০০০ টাকা, সর্বোচ্চ ২ দশমিক ঘর)।")
+        val reqId = refundIdem.idFor("$memberId|$minor|$method|$date|$book")
+        launchSafe {
+            val result = ledgerRepo.refundAdvance(memberId, minor, method, date, "", reqId, book)
+            refundIdem.clear()
+            lastPaymentId = result.first
+            lastReceiptNo = result.second
+            refreshFinance()
+            loadDepartures()
+            formVersion++
+            note("অগ্রিম ফেরত দেওয়া হয়েছে। রসিদ নম্বর: ${result.second}")
         }
     }
 
@@ -2136,6 +2144,14 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             monthRows = monthRepo.overview()
             monthLocks = monthRepo.locks()
             note("মাসের হিসাব বন্ধ করা হয়েছে।")
+        }
+    }
+
+    fun postSeatRentMonth(month: String) {
+        launchSafe {
+            val n = monthRepo.postSeatRent(month)
+            monthRows = monthRepo.overview()
+            note(if (n > 0) "${Money.bn(n.toLong())} জন সদস্যের সিট ভাড়া বসানো হয়েছে।" else "সবার সিট ভাড়া আগেই বসানো আছে।")
         }
     }
 

@@ -35,7 +35,7 @@ fun ClosedBanner(vm: AppViewModel, month: String) {
 
 private fun blockerText(b: String?) = when (b) {
     "earlier_month_open" -> "আগের মাস আগে বন্ধ করুন"
-    "meal_charges_not_posted" -> "আগে মিল চার্জ বসান (পেমেন্ট ও চার্জ পাতা)"
+    "meal_charges_not_posted" -> "মিল চার্জ এখনো বসানো হয়নি — বন্ধ করলেই নিজে বসে যাবে।"
     "month_not_ended" -> "মাস শেষ হয়নি"
     else -> ""
 }
@@ -56,7 +56,8 @@ fun MonthCloseScreen(vm: AppViewModel) {
             Text("মাস বন্ধ করলে কী হয়", fontWeight = FontWeight.Bold)
             Text(
                 "• ওই মাসে কেউ (অ্যাডমিনও) কোনো চার্জ, পেমেন্ট, খরচ, গেস্ট মিল বা চালের এন্ট্রি যোগ বা বাতিল করতে পারেন না।\n" +
-                    "• মাস শেষ হওয়ার পর, মিল চার্জ বসানোর পর, আর আগের সব মাস বন্ধ হওয়ার পরই বন্ধ করা যায়।\n" +
+                    "• মাস শেষ হলে আর আগের সব মাস বন্ধ থাকলে বন্ধ করা যায়; মিল চার্জ বসানো না থাকলে বন্ধের সময় নিজে বসে যায়।\n" +
+                    "• সিট ভাড়া বসাতে হলে বন্ধের আগে 'সবার সিট ভাড়া বসান' চাপুন — উপস্থিত দিন অনুযায়ী সবার ভাড়া একবারে বসবে।\n" +
                     "• ভুল ধরা পড়লে শুধু আপনি কারণ দিয়ে সর্বশেষ বন্ধ মাসটি আবার খুলতে পারেন। কারণ ও সময় অডিট লগে থাকে।\n" +
                     "• বন্ধের মুহূর্তের মোট হিসাব ও প্রতি সদস্যের ব্যালেন্স আলাদা করে সংরক্ষিত হয়।",
                 fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -80,10 +81,13 @@ fun MonthCloseScreen(vm: AppViewModel) {
                     "CURRENT" -> {
                         StatusChip("চলমান মাস")
                         Text("মাস শেষ হলে বন্ধ করা যাবে।", fontSize = 12.sp)
+                        OutlinedButton(onClick = { vm.postSeatRentMonth(r.month) }, enabled = !vm.busy) { Text("সবার সিট ভাড়া বসান") }
                     }
                     else -> {
                         StatusChip("খোলা")
-                        if (r.blocker == null) {
+                        OutlinedButton(onClick = { vm.postSeatRentMonth(r.month) }, enabled = !vm.busy) { Text("সবার সিট ভাড়া বসান") }
+                        if (r.blocker == null || r.blocker == "meal_charges_not_posted") {
+                            if (r.blocker != null) Text(blockerText(r.blocker), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             PrimaryButton("এই মাস বন্ধ করুন", !vm.busy) { closeNote = ""; closeFor = r }
                         } else {
                             Text(blockerText(r.blocker), fontSize = 12.sp, color = MaterialTheme.colorScheme.error)

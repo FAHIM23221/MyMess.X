@@ -71,16 +71,12 @@ class MainActivity : ComponentActivity() {
             MessTheme(vm.themeMode) {
             CompositionLocalProvider(LocalLanguage provides vm.language) {
                 Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
-                    val publicScreens = setOf(Screen.Splash, Screen.Login, Screen.AdminLogin, Screen.Register)
+                    val publicScreens = setOf(Screen.Splash, Screen.Login, Screen.Register)
                     if (vm.needsPasswordChange && vm.screen !in publicScreens) {
                         ChangePasswordScreen(vm, forced = true)
                     } else when (vm.screen) {
                         Screen.Splash -> SplashScreen(vm)
-                        Screen.Login -> LoginScreen(vm, adminMode = false)
-                        Screen.AdminLogin -> {
-                            BackHandler { vm.go(Screen.Login) }
-                            LoginScreen(vm, adminMode = true)
-                        }
+                        Screen.Login -> LoginScreen(vm)
                         Screen.Register -> {
                             BackHandler { vm.go(Screen.Login) }
                             RegisterScreen(vm)

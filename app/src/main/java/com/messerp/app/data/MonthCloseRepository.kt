@@ -19,10 +19,11 @@ class MonthCloseRepository(private val auth: AuthRepository) {
             msg.contains("forbidden") -> "এই কাজ শুধু মূল অ্যাডমিন করতে পারেন।"
             msg.contains("month_not_ended") -> "মাস এখনো শেষ হয়নি।"
             msg.contains("earlier_month_open") -> "আগের মাসগুলো আগে বন্ধ করুন (পুরোনো থেকে নতুন ক্রমে)।"
-            msg.contains("meal_charges_not_posted") -> "আগে এই মাসের মিল চার্জ বসান। বন্ধের পর আর বসানো যাবে না।"
+            msg.contains("meal_charges_not_posted") -> "মিল চার্জ বসানো যায়নি। মিলের হিসাব ঠিক আছে কিনা দেখে আবার চেষ্টা করুন।"
             msg.contains("already_closed") -> "এই মাস আগেই বন্ধ করা হয়েছে।"
             msg.contains("later_month_closed") -> "পরের মাস বন্ধ থাকলে এই মাস খোলা যায় না। আগে সর্বশেষ বন্ধ মাসটি খুলুন।"
             msg.contains("reason_required") -> "কারণ লিখুন (কমপক্ষে ৩ অক্ষর)।"
+            msg.contains("rent_not_configured") -> "দৈনিক সিট ভাড়ার হার ঠিক করা হয়নি। মেস ছাড়ার প্রক্রিয়া পাতা থেকে হার বসান।"
             msg.contains("not_found") -> "এই মাস বন্ধ নেই।"
             else -> "কাজটি সম্পন্ন হয়নি।"
         }
@@ -52,6 +53,13 @@ class MonthCloseRepository(private val auth: AuthRepository) {
     suspend fun close(month: String, note: String) {
         val res = call("/rest/v1/rpc/close_month", JSONObject().put("p_month", month).put("p_note", note.trim()).toString())
         if (res.code !in 200..299) fail(res)
+    }
+
+    /** Posts prorated seat rent for every active member who has none yet this month. Returns how many were posted. */
+    suspend fun postSeatRent(month: String): Int {
+        val res = call("/rest/v1/rpc/post_seat_rent_month", JSONObject().put("p_month", month).toString())
+        if (res.code !in 200..299) fail(res)
+        return res.body.trim().toIntOrNull() ?: 0
     }
 
     suspend fun reopen(month: String, reason: String) {

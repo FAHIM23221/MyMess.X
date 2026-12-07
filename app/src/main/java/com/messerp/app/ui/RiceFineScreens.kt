@@ -224,6 +224,7 @@ fun FinesScreen(vm: AppViewModel) {
     var payAmount by rememberSaveable { mutableStateOf("") }
     var payMethod by rememberSaveable { mutableStateOf("CASH") }
     var payTxn by rememberSaveable { mutableStateOf("") }
+    var payDate by rememberSaveable { mutableStateOf(today) }
     var voidFor by remember { mutableStateOf<String?>(null) }
 
     LaunchedEffect(Unit) { vm.loadFines() }
@@ -304,11 +305,12 @@ fun FinesScreen(vm: AppViewModel) {
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         listOf("BANK", "OTHER").forEach { m -> ChoiceChip(ReceiptPdf.methodLabel(m), payMethod == m) { payMethod = m } }
                     }
+                    DateField("পেমেন্টের তারিখ", payDate) { payDate = it }
                     OutlinedTextField(value = payTxn, onValueChange = { payTxn = it }, label = { Text("ট্রানজ্যাকশন রেফারেন্স (ঐচ্ছিক)") })
                 }
             },
             confirmButton = {
-                TextButton(onClick = { vm.payFine(f.id, payAmount, payMethod, today, "", payTxn); payFor = null }) { Text("নিশ্চিত করুন") }
+                TextButton(onClick = { vm.payFine(f.id, payAmount, payMethod, payDate, "", payTxn); payFor = null }) { Text("নিশ্চিত করুন") }
             },
             dismissButton = { TextButton(onClick = { payFor = null }) { Text("বাতিল") } }
         )
