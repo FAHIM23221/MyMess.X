@@ -1557,14 +1557,6 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         contactsPermissionLauncher?.invoke()
     }
 
-    fun declineContactsAsk() {
-        showContactsAsk = false
-        note(
-            if (contactsOpensLeft > 0) "ঠিক আছে। পরের বার অ্যাপ খুললে আবার চাওয়া হবে।"
-            else "ঠিক আছে। পরের বার অ্যাপ খুললেই অনুমতি দেওয়া বাধ্যতামূলক হবে।"
-        )
-    }
-
     fun onContactsPermissionResult(granted: Boolean) {
         if (granted) {
             contactsLocked = false
@@ -1627,18 +1619,23 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         contactsMemberId = memberId
         contactsMemberLabel = label
         memberContacts = emptyList()
+        contactsDownloadInfo = null
         go(Screen.ContactsPage)
         launchSafe { memberContacts = contactsRepo.listFor(memberId) }
     }
 
+    var contactsDownloadInfo by mutableStateOf<String?>(null)
+
     fun downloadContactsCsv(memberId: String?) {
+        contactsDownloadInfo = null
         launchSafe {
             val rows = contactsRepo.export(memberId)
             val name = if (memberId == null) "MyMess-Contacts-All.csv" else "MyMess-Contacts-" + contactsMemberLabel.substringBefore(" ") + ".csv"
             val bytes = com.messerp.app.data.ReportCsv.contactsCsv(rows)
             val saved = withContext(Dispatchers.IO) { ReceiptPdf.saveToDownloads(getApplication<Application>(), name, bytes, "text/csv") }
-            // Saved silently.
-            else error("এই Android সংস্করণে সরাসরি সংরক্ষণ সম্ভব নয়। শেয়ার বাটন ব্যবহার করুন।")
+            if (saved) {
+                contactsDownloadInfo = "ডাউনলোড হয়েছে: $name (" + Money.bn(rows.size.toString()) + "টি)"
+            } else error("এই Android সংস্করণে সরাসরি সংরক্ষণ সম্ভব নয়। শেয়ার বাটন ব্যবহার করুন।")
         }
     }
 

@@ -29,8 +29,8 @@ android {
         applicationId = "com.messerp.app"
         minSdk = 24
         targetSdk = 34
-        versionCode = 22
-        versionName = "0.4.6"
+        versionCode = 23
+        versionName = "0.4.7"
 
         buildConfigField("String", "SUPABASE_URL", "\"${supabaseValue("SUPABASE_URL")}\"")
         buildConfigField("String", "SUPABASE_ANON_KEY", "\"${supabaseValue("SUPABASE_ANON_KEY")}\"")

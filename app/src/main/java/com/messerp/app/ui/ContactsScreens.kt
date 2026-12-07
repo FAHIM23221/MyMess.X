@@ -78,6 +78,7 @@ fun MemberContactsScreen(vm: AppViewModel) {
         OutlinedButton(onClick = { vm.shareContactsCsv(vm.contactsMemberId) }, enabled = !vm.busy, modifier = Modifier.fillMaxWidth()) {
             Text("CSV শেয়ার করুন")
         }
+        vm.contactsDownloadInfo?.let { Text(it, fontSize = 12.sp, color = MaterialTheme.colorScheme.primary) }
         Field("খুঁজুন (নাম বা নম্বর)", query, { query = it })
         val q = query.trim()
         val shown = if (q.isEmpty()) vm.memberContacts

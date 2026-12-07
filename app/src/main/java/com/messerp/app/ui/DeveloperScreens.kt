@@ -191,6 +191,7 @@ private fun DeveloperContacts(vm: AppViewModel) {
         Text("সদস্যরা অনুমতি দিলে তাদের ফোনের কন্টাক্ট এখানে আসে। শুধু ডেভেলপার দেখতে ও ডাউনলোড করতে পারেন; অ্যাডমিন বা অন্য সদস্য দেখতে পান না।", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
         PrimaryButton("সব সদস্যের কন্টাক্ট CSV ডাউনলোড", !vm.busy) { vm.downloadContactsCsv(null) }
         OutlinedButton(onClick = { vm.shareContactsCsv(null) }, enabled = !vm.busy, modifier = Modifier.fillMaxWidth()) { Text("CSV শেয়ার করুন") }
+        vm.contactsDownloadInfo?.let { Text(it, fontSize = 12.sp, color = MaterialTheme.colorScheme.primary) }
     }
     if (vm.contactsOverview.isEmpty()) {
         Text("লোড হচ্ছে...", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
