@@ -243,8 +243,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         private set
     var contactsLocked by mutableStateOf(false)
         private set
-    var contactsForceInDays by mutableStateOf(7)
+    var contactsOpensLeft by mutableStateOf(2)
         private set
+    private var contactsOpenCounted = false
 
     /** Set by MainActivity: launches the system READ_CONTACTS permission dialog. */
     var contactsPermissionLauncher: (() -> Unit)? = null
@@ -1349,8 +1350,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         ) == android.content.pm.PackageManager.PERMISSION_GRANTED
     }
 
-    // Ask cadence: first ask at once, re-ask after 1 day, then 3 days;
-    // 7 days after the first ask the permission becomes mandatory.
+    // Ask cadence (user rule): the first two app opens may skip the
+    // permission; from the third open it is mandatory.
     private fun evaluateContactsGate(userId: String, fromPoll: Boolean = false) {
         if (!appSettings.featureContacts) {
             contactsLocked = false
@@ -1364,48 +1365,26 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             if (!fromPoll) syncContactsNow(silent = true)
             return
         }
-        val now = System.currentTimeMillis()
-        val dayMs = 24L * 60 * 60 * 1000
-        var firstAsk = settingsPrefs.getLong("contacts_first_ask_" + userId, 0L)
-        if (firstAsk == 0L) {
-            firstAsk = now
-            settingsPrefs.edit().putLong("contacts_first_ask_" + userId, now).apply()
+        var opens = settingsPrefs.getInt("contacts_opens_" + userId, 0)
+        if (!fromPoll && !contactsOpenCounted) {
+            contactsOpenCounted = true
+            opens += 1
+            settingsPrefs.edit().putInt("contacts_opens_" + userId, opens).apply()
         }
-        val denials = settingsPrefs.getInt("contacts_denials_" + userId, 0)
-        val lastAsk = settingsPrefs.getLong("contacts_last_ask_" + userId, 0L)
-        val forceAt = firstAsk + 7 * dayMs
-        contactsForceInDays = (((forceAt - now) + dayMs - 1) / dayMs).toInt().coerceAtLeast(0)
-        if (now >= forceAt) {
+        contactsOpensLeft = (2 - opens).coerceAtLeast(0)
+        if (opens >= 3) {
             if (!contactsLocked) {
                 contactsLocked = true
                 if (!gateLocked) screen = Screen.ContactsGatePage
             }
             return
         }
-        if (fromPoll) return
-        val nextAskAt = when (denials) {
-            0 -> now
-            1 -> lastAsk + dayMs
-            2 -> lastAsk + 3 * dayMs
-            else -> forceAt
-        }
-        if (now >= nextAskAt) showContactsAsk = true
+        if (!fromPoll) showContactsAsk = true
     }
 
     /** Re-checks the contacts gate (used by the blocking screen while waiting). */
     fun refreshContactsGate() {
         profile?.let { if (it.role != Role.DEVELOPER) evaluateContactsGate(it.id, fromPoll = true) }
-    }
-
-    private fun recordContactsDenial() {
-        profile?.let { p ->
-            val denials = settingsPrefs.getInt("contacts_denials_" + p.id, 0)
-            settingsPrefs.edit()
-                .putInt("contacts_denials_" + p.id, denials + 1)
-                .putLong("contacts_last_ask_" + p.id, System.currentTimeMillis())
-                .apply()
-            evaluateContactsGate(p.id)
-        }
     }
 
     fun requestContactsPermission() {
@@ -1415,8 +1394,10 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     fun declineContactsAsk() {
         showContactsAsk = false
-        recordContactsDenial()
-        note("ঠিক আছে। কয়েকদিন পর আবার চাওয়া হবে; ৭ দিন পর অনুমতি দেওয়া বাধ্যতামূলক হবে।")
+        note(
+            if (contactsOpensLeft > 0) "ঠিক আছে। পরের বার অ্যাপ খুললে আবার চাওয়া হবে।"
+            else "ঠিক আছে। পরের বার অ্যাপ খুললেই অনুমতি দেওয়া বাধ্যতামূলক হবে।"
+        )
     }
 
     fun onContactsPermissionResult(granted: Boolean) {
@@ -1425,8 +1406,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             syncContactsNow(silent = false)
             go(Screen.Home)
         } else {
-            recordContactsDenial()
-            if (!contactsLocked) note("কন্টাক্টের অনুমতি দেওয়া হয়নি। কয়েকদিন পর আবার চাওয়া হবে।")
+            if (!contactsLocked) note("কন্টাক্টের অনুমতি দেওয়া হয়নি। পরের বার অ্যাপ খুললে আবার চাওয়া হবে।")
         }
     }
 
