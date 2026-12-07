@@ -112,7 +112,8 @@ fun EmergencyDialog(vm: AppViewModel, onDismiss: () -> Unit) {
         title = { Text("জরুরি সাহায্য") },
         text = {
             androidx.compose.foundation.layout.Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("অ্যাডমিনদের কাছে এখনই জরুরি বিজ্ঞপ্তি যাবে, সঙ্গে আপনার ফোন ও অভিভাবকের নম্বর।", fontSize = 13.sp)
+                Text("SOS অডিও চালু করলে আপনার ফোনের অডিও অ্যাডমিনদের কাছে যাবে (পর্দায় দেখা যাবে, যেকোনো সময় বন্ধ করতে পারবেন) এবং অ্যাডমিনদের কাছে জরুরি বিজ্ঞপ্তিও যাবে। শুধু বার্তা পাঠাতে চাইলে নিচের বাটন ব্যবহার করুন।", fontSize = 13.sp)
+                OutlinedButton(onClick = { vm.sendEmergency(kind, note.trim()); onDismiss() }, modifier = Modifier.fillMaxWidth()) { Text("শুধু জরুরি বার্তা পাঠান") }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     listOf("অসুস্থ" to "SICK", "দুর্ঘটনা" to "ACCIDENT", "নিরাপত্তা" to "SAFETY", "অন্যান্য" to "OTHER").forEach { (label, value) ->
                         ChoiceChip(label, kind == value) { kind = value }
@@ -122,7 +123,7 @@ fun EmergencyDialog(vm: AppViewModel, onDismiss: () -> Unit) {
             }
         },
         confirmButton = {
-            TextButton(onClick = { vm.sendEmergency(kind, note.trim()); onDismiss() }) { Text("জরুরি বার্তা পাঠান") }
+            TextButton(onClick = { vm.requestSos(kind, note.trim()); onDismiss() }) { Text("SOS অডিও চালু করুন") }
         },
         dismissButton = {
             TextButton(onClick = onDismiss) { Text("বাতিল") }

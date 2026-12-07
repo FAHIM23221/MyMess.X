@@ -53,6 +53,8 @@ import com.messerp.app.ui.ContactsGateScreen
 import com.messerp.app.ui.BloodScreen
 import com.messerp.app.ui.MemberContactsScreen
 import com.messerp.app.ui.PendingApprovalScreen
+import com.messerp.app.ui.SosListenScreen
+import com.messerp.app.ui.SosScreen
 import com.messerp.app.ui.ProfileCardScreen
 import com.messerp.app.ui.ProfileCompleteScreen
 import com.messerp.app.ui.ProfileScreen
@@ -66,6 +68,10 @@ class MainActivity : ComponentActivity() {
     private val contactsPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         contactsResult?.invoke(granted)
     }
+    private var micResult: ((Boolean) -> Unit)? = null
+    private val micPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        micResult?.invoke(granted)
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -78,6 +84,8 @@ class MainActivity : ComponentActivity() {
                 vm.contactsRationaleProvider = {
                     androidx.core.app.ActivityCompat.shouldShowRequestPermissionRationale(this@MainActivity, Manifest.permission.READ_CONTACTS)
                 }
+                micResult = { granted -> vm.onMicPermissionResult(granted) }
+                vm.micPermissionLauncher = { micPermission.launch(Manifest.permission.RECORD_AUDIO) }
             }
             LaunchedEffect(vm.profile?.id) {
                 if (vm.profile != null && Build.VERSION.SDK_INT >= 33 &&
@@ -225,6 +233,14 @@ class MainActivity : ComponentActivity() {
                         Screen.PendingApprovalPage -> {
                             BackHandler { }
                             PendingApprovalScreen(vm)
+                        }
+                        Screen.SosPage -> {
+                            BackHandler { vm.go(Screen.Home) }
+                            SosScreen(vm)
+                        }
+                        Screen.SosListenPage -> {
+                            BackHandler { vm.go(Screen.Home) }
+                            SosListenScreen(vm)
                         }
                     }
                 }

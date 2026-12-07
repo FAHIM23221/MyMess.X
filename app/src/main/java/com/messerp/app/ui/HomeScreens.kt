@@ -191,6 +191,11 @@ fun MemberContent(vm: AppViewModel, p: Profile) {
         }
     }
     var emergencyOpen by remember { mutableStateOf(false) }
+    if (vm.sosActive) {
+        AppCard(modifier = Modifier.clickable { vm.go(Screen.SosPage) }) {
+            Text("🔴 SOS অডিও চলছে — দেখতে ট্যাপ করুন", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.error)
+        }
+    }
     AppCard {
         Text("জরুরি সাহায্য দরকার?", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.error)
         Text("অসুস্থ, দুর্ঘটনা বা বিপদে পড়লে এক ট্যাপে অ্যাডমিনদের জানান।", fontSize = 13.sp)
@@ -369,6 +374,7 @@ fun AdminContent(vm: AppViewModel, me: Profile, isMain: Boolean) {
     val active = vm.members.count { it.isActive }
 
     PendingApprovalsSection(vm)
+    SosSessionsSection(vm)
     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         StatCard("সক্রিয় সদস্য", "$active", Modifier.weight(1f))
         StatCard("মোট সদস্য", "${vm.members.size}", Modifier.weight(1f))

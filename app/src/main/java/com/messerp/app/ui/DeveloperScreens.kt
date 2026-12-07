@@ -174,6 +174,7 @@ fun DeveloperContent(vm: AppViewModel, me: Profile) {
     ReadyRow("রক্তের গ্রুপ") { vm.openBlood() }
 
     PendingApprovalsSection(vm)
+    SosSessionsSection(vm)
 
     SectionTitle("সদস্য ও অ্যাকাউন্ট")
     DeveloperMembers(vm, me)

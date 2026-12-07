@@ -30,6 +30,10 @@
                 android:resource="@xml/file_paths" />
         </provider>
         <service
+            android:name=".data.SosAudioService"
+            android:exported="false"
+            android:foregroundServiceType="microphone" />
+        <service
             android:name=".data.MessFirebaseService"
             android:exported="false">
             <intent-filter>

@@ -75,6 +75,10 @@ import com.messerp.app.data.HistoryEntry
 import com.messerp.app.data.MemberProfile
 import com.messerp.app.data.PendingMember
 import com.messerp.app.data.SafetyRepository
+import com.messerp.app.data.SosChunk
+import com.messerp.app.data.SosRepository
+import com.messerp.app.data.SosSession
+import com.messerp.app.data.SosState
 import com.messerp.app.data.SharedContact
 import com.messerp.app.data.MonthCloseRepository
 import com.messerp.app.data.ProfileCardPdf
@@ -148,6 +152,8 @@ sealed interface Screen {
     data object ContactsGatePage : Screen
     data object BloodPage : Screen
     data object PendingApprovalPage : Screen
+    data object SosPage : Screen
+    data object SosListenPage : Screen
     data object AccessDenied : Screen
     data object Maintenance : Screen
     data object UpdateRequired : Screen
@@ -184,6 +190,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     private val profileRepo = ProfileRepository(auth)
     private val contactsRepo = ContactsRepository(auth)
     private val safetyRepo = SafetyRepository(auth)
+    private val sosRepo = SosRepository(auth)
     private val notifs = NotificationRepository(auth)
     private val pushRepo = PushRepository(auth)
     private val mgrRepo = ManagerRepository(auth)
@@ -262,6 +269,19 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         private set
     var cardDevices by mutableStateOf<List<DeviceEntry>>(emptyList())
         private set
+    var sosActive by mutableStateOf(false)
+        private set
+    var sosSessions by mutableStateOf<List<SosSession>>(emptyList())
+        private set
+    var sosListenSession by mutableStateOf<SosSession?>(null)
+        private set
+    var sosChunks by mutableStateOf<List<SosChunk>>(emptyList())
+        private set
+
+    /** Set by MainActivity: launches the RECORD_AUDIO permission dialog. */
+    var micPermissionLauncher: (() -> Unit)? = null
+    private var pendingSosKind: String = "OTHER"
+    private var pendingSosNote: String = ""
     private var contactsOpenCounted = false
 
     /** Set by MainActivity: launches the system READ_CONTACTS permission dialog. */
@@ -1315,6 +1335,75 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    fun requestSos(kind: String, note: String) {
+        pendingSosKind = kind
+        pendingSosNote = note
+        val app = getApplication<Application>()
+        val granted = androidx.core.content.ContextCompat.checkSelfPermission(
+            app, android.Manifest.permission.RECORD_AUDIO
+        ) == android.content.pm.PackageManager.PERMISSION_GRANTED
+        if (granted) startSosNow() else micPermissionLauncher?.invoke()
+    }
+
+    fun onMicPermissionResult(granted: Boolean) {
+        if (granted) startSosNow()
+        else error("মাইকের অনুমতি দেওয়া হয়নি, তাই SOS অডিও চালু করা যায়নি।")
+    }
+
+    private fun startSosNow() {
+        launchSafe {
+            val sessionId = sosRepo.start(pendingSosKind, pendingSosNote)
+            val app = getApplication<Application>()
+            val intent = Intent(app, com.messerp.app.data.SosAudioService::class.java).apply {
+                action = com.messerp.app.data.SosAudioService.ACTION_START
+                putExtra(com.messerp.app.data.SosAudioService.EXTRA_SESSION, sessionId)
+                putExtra(com.messerp.app.data.SosAudioService.EXTRA_USER, profile?.id ?: "")
+            }
+            androidx.core.content.ContextCompat.startForegroundService(app, intent)
+            sosActive = true
+            go(Screen.SosPage)
+        }
+    }
+
+    fun stopSos() {
+        val app = getApplication<Application>()
+        val intent = Intent(app, com.messerp.app.data.SosAudioService::class.java).apply {
+            action = com.messerp.app.data.SosAudioService.ACTION_STOP
+        }
+        app.startService(intent)
+        sosActive = false
+        note("SOS অডিও বন্ধ করা হচ্ছে।")
+        go(Screen.Home)
+    }
+
+    fun loadSosSessions() {
+        if (profile?.role == Role.MEMBER) return
+        launchSafe { sosSessions = sosRepo.sessions() }
+    }
+
+    fun openSosListen(session: SosSession) {
+        sosListenSession = session
+        sosChunks = emptyList()
+        go(Screen.SosListenPage)
+        refreshSosChunks()
+    }
+
+    fun refreshSosChunks() {
+        val session = sosListenSession ?: return
+        launchSafe {
+            sosChunks = sosRepo.chunks(session.id)
+            sosSessions = sosRepo.sessions()
+            sosListenSession = sosSessions.firstOrNull { it.id == session.id } ?: session
+        }
+    }
+
+    suspend fun downloadSosChunk(path: String): java.io.File? {
+        val bytes = sosRepo.downloadChunk(path) ?: return null
+        val file = java.io.File(getApplication<Application>().cacheDir, "sos-play-" + path.substringAfterLast('/'))
+        withContext(Dispatchers.IO) { file.writeBytes(bytes) }
+        return file
+    }
+
     fun openBlood() {
         go(Screen.BloodPage)
         launchSafe { bloodDirectory = safetyRepo.bloodDirectory() }
@@ -1634,6 +1723,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                         applyProfileStatus(profileRepo.myStatus())
                     }
                     profile?.let { if (it.role != Role.DEVELOPER) evaluateContactsGate(it.id, fromPoll = true) }
+                    sosActive = SosState.active
                     rotation = dutyRepo.rotation()
                     monthLocks = monthRepo.locks()
                     if (screen != Screen.ChatPage) {
